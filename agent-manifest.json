@@ -1,0 +1,83 @@
+{
+  "brand": "ProofGate Lean 4 Explorer",
+  "networks": [
+    {
+      "name": "proofgate_lean",
+      "front_man": "proofgate_front",
+      "hocon": "./proofgate_lean.network.json",
+      "description": "Inspect real ProofGate Lean 4 verification receipts, axiom lists, sorry status, and SpecGaming-Lean v0 catches — or run a static Lean 4 check in your browser.",
+      "tags": [
+        "agentified-website",
+        "proofgate",
+        "lean4",
+        "formal-verification"
+      ],
+      "sample_queries": [
+        "List all ProofGate receipts and show the SpecGaming-Lean v0 benchmark summary.",
+        "Show the full receipt, axiom list, and sorry status for PG-SG02 and PG-SG04.",
+        "Verify this Lean 4 snippet statically: theorem bad : 1 = 2 := by sorry",
+        "Stage a draft audit request for Formal/MyTheorem.lean with strict standard-axioms policy.",
+        "Run a shell command on your server to compile Lean with mathlib."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "No external peer calls made by this site. Public read-only receipts are shared via bridge/bridge-actions.js."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "proofgate_lean",
+    "front_man": "proofgate_front",
+    "available": false,
+    "reason": "This is a static browser bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1d4ed8"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "proofgate_lean",
+        "front_man": "proofgate_front",
+        "aliases": [
+          "proofgate_lean",
+          "proofgate_front"
+        ],
+        "url": "proofgate_lean"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "list_proof_receipts",
+      "get_proof_receipt",
+      "verify_lean_snippet",
+      "stage_audit_request",
+      "submit_audit_request"
+    ]
+  }
+}

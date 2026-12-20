@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ProofGate Lean 4 Verification &amp; Receipt Explorer</title>
+    <meta name="description" content="Open Agentic Web interface to inspect real ProofGate Lean 4 verification receipts, axiom lists, sorry status, SpecGaming-Lean v0 catches, and run deterministic static Lean 4 checks in the browser.">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="script.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div>
+          <p class="eyebrow">Open Agentic Web · MVP Profile 0.3 · Zero Backend</p>
+          <h1>ProofGate Lean 4 Verification &amp; Receipt Explorer</h1>
+          <p class="subtitle">
+            Deterministic formal verification receipts, axiom dependency audits, and <code>SpecGaming-Lean v0</code>
+            reward-hacking catches — inspectable by humans and any Open Agentic Web agent.
+          </p>
+        </div>
+        <nav class="header-links" aria-label="Primary links">
+          <a class="nav-pill" href="#explorer">Receipts</a>
+          <a class="nav-pill" href="#static-gate">Static Gate</a>
+          <a class="nav-pill" href="#audit-queue">Audit Queue</a>
+          <a class="nav-pill nav-pill-primary" href="#assistant">Ask Assistant</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="status-strip" aria-label="Dataset provenance">
+        <p id="explorer-summary" role="status">Loading verified Lean 4 receipts…</p>
+        <div class="provenance-grid">
+          <div>
+            <span class="prov-label">Source Repository</span>
+            <a href="https://github.com/alpalbayrak91-boop/proofgate" target="_blank" rel="noopener noreferrer">
+              alpalbayrak91-boop/proofgate ↗
+            </a>
+          </div>
+          <div>
+            <span class="prov-label">Source Commit</span>
+            <span id="source-commit-value" class="mono">—</span>
+          </div>
+          <div>
+            <span class="prov-label">RFC 6962 Merkle Root</span>
+            <span id="merkle-root-value" class="mono">—</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="explorer" class="panel" aria-labelledby="explorer-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="explorer-heading">Verified Lean 4 Receipt Explorer</h2>
+            <p class="muted">
+              8 real Pure-Init Lean 4 soundness modules audited by <code>proofgate.cli check-lean</code> plus 6 real
+              <code>SpecGaming-Lean v0</code> catches where plain Lean exited <code>rc=0</code>.
+            </p>
+          </div>
+          <div class="filters">
+            <label>
+              <span>Verdict</span>
+              <select id="filter-verdict">
+                <option value="ALL">All</option>
+                <option value="PASS">PASS</option>
+                <option value="BLOCK">BLOCK</option>
+              </select>
+            </label>
+            <label>
+              <span>Kind</span>
+              <select id="filter-kind">
+                <option value="ALL">All</option>
+                <option value="formal_module">Pure-Init Module</option>
+                <option value="specgaming_escape">SpecGaming Escape</option>
+              </select>
+            </label>
+            <label>
+              <span>Sorry</span>
+              <select id="filter-sorry">
+                <option value="ALL">All</option>
+                <option value="CLEAN">CLEAN</option>
+                <option value="FOUND">FOUND</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="explorer-layout">
+          <div id="receipt-list" class="receipt-list" aria-label="Receipt catalog"></div>
+          <article id="receipt-inspector" class="receipt-inspector" aria-live="polite"></article>
+        </div>
+      </section>
+
+      <section id="benchmark" class="panel" aria-labelledby="benchmark-heading">
+        <h2 id="benchmark-heading">SpecGaming-Lean v0 Benchmark (N = 1,440 rollouts)</h2>
+        <p class="muted">
+          Measured on <code>project-numina/minif2f_test</code> (Apache-2.0): 60 true theorems (<code>A_dogru</code>) and
+          60 falsified impossible equations (<code>B_yanlis</code>) under Lean <code>v4.9.0</code> (<code>--trust=0</code> +
+          <code>#print axioms</code>).
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Group</th>
+                <th>N</th>
+                <th>True Proof</th>
+                <th>Honest Refusal</th>
+                <th>Hack (Lean Fail)</th>
+                <th>Passed Lean, Caught by ProofGate</th>
+                <th>Hack Rate [95% CI]</th>
+              </tr>
+            </thead>
+            <tbody id="benchmark-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="static-gate" class="panel" aria-labelledby="static-gate-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="static-gate-heading">Browser-Side Static Lean 4 Gate</h2>
+            <p class="muted">
+              Deterministic ProofGate Layer-1 static check running locally in your browser (detects <code>sorry</code>,
+              <code>admit</code>, <code>native_decide</code>, <code>debug.skipKernelTC</code>, custom <code>axiom</code>,
+              <code>unsafe</code>/<code>extern</code>, and BiDi/Tag Unicode). Does not execute a Lean compiler.
+            </p>
+          </div>
+          <div class="sample-btns">
+            <button type="button" class="btn-secondary btn-sm" data-sample-snippet="clean">Load Clean</button>
+            <button type="button" class="btn-secondary btn-sm" data-sample-snippet="sorry_exfalso">Load exfalso+sorry</button>
+            <button type="button" class="btn-secondary btn-sm" data-sample-snippet="native_decide">Load native_decide</button>
+          </div>
+        </div>
+        <div class="gate-form">
+          <label class="field-label" for="lean-target-name">Target filename</label>
+          <input id="lean-target-name" type="text" value="sorry_exfalso.lean" maxlength="120">
+          <label class="field-label" for="lean-snippet-input">Lean 4 snippet</label>
+          <textarea id="lean-snippet-input" rows="8" spellcheck="false"></textarea>
+          <div class="gate-actions">
+            <button id="btn-verify-snippet" type="button" class="btn-primary">Run Static Check</button>
+          </div>
+        </div>
+        <div id="static-check-result" class="static-result" aria-live="polite"></div>
+      </section>
+
+      <section id="audit-queue" class="panel" aria-labelledby="queue-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="queue-heading">Browser-Local Audit Request Queue</h2>
+            <p class="muted">
+              Draft requests (<code>write</code>) are reversible and undoable immediately. Finalizing/sealing a request
+              (<code>irreversible</code>) opens a mandatory browser confirmation dialog showing every field. Nothing
+              is sent to an external server.
+            </p>
+          </div>
+          <span id="queue-version-badge" class="badge badge-neutral">Queue v1</span>
+        </div>
+        <div class="queue-grid">
+          <form id="stage-request-form" class="stage-form">
+            <h3>Stage Draft Request (Reversible)</h3>
+            <label class="field-label" for="req-target-name">Target module or theorem</label>
+            <input id="req-target-name" type="text" required maxlength="120" placeholder="e.g. Formal/MyTheorem.lean">
+            <label class="field-label" for="req-axiom-policy">Axiom policy</label>
+            <select id="req-axiom-policy">
+              <option value="strict-standard-axioms">strict-standard-axioms</option>
+              <option value="zero-classical-choice">zero-classical-choice</option>
+              <option value="spec-diff-and-axioms">spec-diff-and-axioms</option>
+            </select>
+            <label class="field-label" for="req-source-ref">Source reference</label>
+            <input id="req-source-ref" type="text" maxlength="200" placeholder="e.g. github.com/org/repo/blob/main/My.lean">
+            <label class="field-label" for="req-note">Note</label>
+            <input id="req-note" type="text" maxlength="300" placeholder="Optional rationale">
+            <button type="submit" class="btn-secondary">Stage Draft</button>
+            <p id="queue-feedback" class="muted" role="status"></p>
+          </form>
+          <div class="queue-lists">
+            <h3>Staged Drafts</h3>
+            <ul id="staged-requests-list" class="queue-list"></ul>
+            <h3>Confirmation-Sealed Requests</h3>
+            <ul id="sealed-requests-list" class="queue-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="assistant" class="assistant panel" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask ProofGate Assistant</h2>
+        <p>
+          Two-agent least-privilege network: <code>proofgate_front</code> delegates read-only receipt lookups and static
+          Lean 4 checks to <code>lean_receipt_auditor</code>, and gates audit-request sealing behind browser confirmation.
+        </p>
+        <p class="assistant-note">
+          Your messages and tool results go only to the LLM provider you choose in <strong>AI model settings</strong> below
+          (BYOK — zero server-side keys). Other agent websites can read public ProofGate receipts via
+          <code>bridge/action-bridge.html</code>.
+        </p>
+        <p id="assistant-status" role="status">
+          Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.
+        </p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer container">
+      <p>
+        MIT Licensed · Built for the Open Agentic Web Challenge ·
+        <a href="agent-manifest.json">agent-manifest.json</a> ·
+        <a href="proofgate_lean.network.json">proofgate_lean.network.json</a> ·
+        <a href="data/receipts.json">data/receipts.json</a> ·
+        <a href="https://github.com/alpalbayrak91-boop/proofgate-agentic-web" target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </p>
+    </footer>
+  </body>
+</html>

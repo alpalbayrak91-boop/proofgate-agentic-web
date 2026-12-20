@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "proofgate_lean"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

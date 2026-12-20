@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "proofgate_lean",
+      "front_man": "proofgate_front",
+      "aliases": [
+        "proofgate_lean",
+        "proofgate_front"
+      ],
+      "url": "proofgate_lean"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

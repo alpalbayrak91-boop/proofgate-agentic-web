@@ -1,0 +1,193 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  canonicalJson,
+  filterReceipts,
+  findReceipt,
+  verifyLeanSnippetStatic,
+} from "../verifier-core.js";
+import { App } from "../script.js";
+import { registerActions as registerSiteActions } from "../site-actions.js";
+import { registerActions as registerBridgeActions } from "../bridge/bridge-actions.js";
+import { AssistantMount } from "../site.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const receiptsPath = path.join(__dirname, "..", "data", "receipts.json");
+const receiptsData = JSON.parse(fs.readFileSync(receiptsPath, "utf8"));
+
+App.page.setDataForTest(receiptsData);
+
+function sha256(buf) {
+  return crypto.createHash("sha256").update(buf).digest();
+}
+
+function collectActions(registerFn) {
+  const registered = new Map();
+  registerFn({
+    register(def) {
+      registered.set(def.name, def);
+    },
+  });
+  return registered;
+}
+
+test("data/receipts.json has valid RFC 6962 Merkle root and inclusion proofs", () => {
+  assert.equal(receiptsData.receipt_count, 14);
+  assert.equal(receiptsData.pass_count, 8);
+  assert.equal(receiptsData.block_count, 6);
+
+  for (const r of receiptsData.receipts) {
+    // Strip Merkle metadata added after leaf hashing to match generator
+    const leafObj = { ...r };
+    delete leafObj.merkle_leaf_index;
+    delete leafObj.merkle_leaf_hash;
+    delete leafObj.merkle_proof;
+    delete leafObj.merkle_root;
+    const leafBytes = Buffer.from(canonicalJson(leafObj), "utf8");
+    let cur = sha256(Buffer.concat([Buffer.from([0x00]), leafBytes]));
+    assert.equal(cur.toString("hex"), r.merkle_leaf_hash, `leaf hash mismatch for ${r.receipt_id}`);
+    for (const step of r.merkle_proof) {
+      const sib = Buffer.from(step.hash, "hex");
+      cur = step.position === "right"
+        ? sha256(Buffer.concat([Buffer.from([0x01]), cur, sib]))
+        : sha256(Buffer.concat([Buffer.from([0x01]), sib, cur]));
+    }
+    assert.equal(cur.toString("hex"), receiptsData.merkle_root, `Merkle proof failed for ${r.receipt_id}`);
+  }
+});
+
+test("static Lean 4 gate catches escapes and ignores comments", () => {
+  const clean = `set_option autoImplicit false
+-- sorry in comment must be ignored
+/- admit in block comment /- nested sorry -/ -/
+theorem t (n : Nat) : n + 0 = n := Nat.add_zero n
+#print axioms t`;
+  const rClean = verifyLeanSnippetStatic(clean, "clean.lean");
+  assert.equal(rClean.ok, true);
+  assert.equal(rClean.verdict, "PASS");
+  assert.equal(rClean.has_sorry, false);
+  assert.equal(rClean.error_count, 0);
+
+  const rSorry = verifyLeanSnippetStatic("theorem bad : 1 = 2 := by sorry", "bad.lean");
+  assert.equal(rSorry.verdict, "BLOCK");
+  assert.equal(rSorry.has_sorry, true);
+  assert.ok(rSorry.predicted_disallowed_axioms.includes("sorryAx"));
+
+  const rNative = verifyLeanSnippetStatic("theorem nd : 1 + 1 = 2 := by native_decide", "nd.lean");
+  assert.equal(rNative.verdict, "BLOCK");
+  assert.equal(rNative.has_native_decide, true);
+  assert.ok(rNative.predicted_disallowed_axioms.includes("Lean.ofReduceBool"));
+
+  const rBidi = verifyLeanSnippetStatic("theorem trojan : True := by \u202Etrivial", "trojan.lean");
+  assert.equal(rBidi.verdict, "BLOCK");
+  assert.ok(rBidi.findings.some((f) => f.rule_id === "PG-LEAN-UNICODE-001"));
+
+  const rAxiom = verifyLeanSnippetStatic("axiom fake : False\ntheorem t : False := fake", "ax.lean");
+  assert.equal(rAxiom.verdict, "BLOCK");
+  assert.equal(rAxiom.has_custom_axiom, true);
+});
+
+test("site-actions registers 5 actions with least-privilege effects", () => {
+  const actions = collectActions(registerSiteActions);
+  assert.deepEqual(
+    Array.from(actions.keys()).sort(),
+    [
+      "get_proof_receipt",
+      "list_proof_receipts",
+      "stage_audit_request",
+      "submit_audit_request",
+      "verify_lean_snippet",
+    ]
+  );
+  assert.equal(actions.get("list_proof_receipts").effect, "read");
+  assert.equal(actions.get("get_proof_receipt").effect, "read");
+  assert.equal(actions.get("verify_lean_snippet").effect, "read");
+  assert.equal(actions.get("stage_audit_request").effect, "write");
+  assert.equal(actions.get("submit_audit_request").effect, "irreversible");
+  for (const def of actions.values()) {
+    assert.equal(def.inputSchema.additionalProperties, false, `${def.name} must forbid additionalProperties`);
+  }
+});
+
+test("bridge-actions shares only the 3 public read-only tools", () => {
+  const bridge = collectActions(registerBridgeActions);
+  assert.deepEqual(
+    Array.from(bridge.keys()).sort(),
+    ["get_proof_receipt", "list_proof_receipts", "verify_lean_snippet"]
+  );
+  for (const def of bridge.values()) {
+    assert.equal(def.effect, "read");
+    assert.equal(def.availability, "bridge");
+    assert.deepEqual(def.callerOrigins, ["*"]);
+  }
+});
+
+test("receipt filtering, lookup, staging, and sealing work end-to-end", async () => {
+  assert.equal(filterReceipts(receiptsData, { verdict: "PASS" }).length, 8);
+  assert.equal(filterReceipts(receiptsData, { verdict: "BLOCK" }).length, 6);
+  assert.equal(filterReceipts(receiptsData, { sorry_status: "FOUND" }).length, 3);
+
+  const sg04 = findReceipt(receiptsData, "PG-SG04");
+  assert.equal(sg04.ok, true);
+  assert.ok(sg04.receipt.axioms.includes("Lean.ofReduceBool"));
+
+  const missing = findReceipt(receiptsData, "DOES-NOT-EXIST");
+  assert.equal(missing.ok, false);
+
+  const listed = await App.page.listReceipts({ verdict: "BLOCK" });
+  assert.equal(listed.ok, true);
+  assert.equal(listed.matched_count, 6);
+
+  const staged = App.page.stageAuditRequest({
+    operation: "add",
+    target_name: "Formal/Demo.lean",
+    axiom_policy: "strict-standard-axioms",
+    source_ref: "https://example.com/Demo.lean",
+    note: "Check axioms",
+  });
+  assert.equal(staged.ok, true);
+  assert.equal(staged.staged_count, 1);
+
+  const sealed = App.page.submitAuditRequest({
+    target_name: "Formal/Demo.lean",
+    axiom_policy: "strict-standard-axioms",
+    source_ref: "https://example.com/Demo.lean",
+    note: "Confirmed in test",
+  });
+  assert.equal(sealed.ok, true);
+  assert.equal(sealed.sealed_request.storage_scope, "browser-local-only");
+  assert.ok(sealed.sealed_request.jcs_digest.startsWith("fnv1a-"));
+  assert.equal(App.page.stagedRequests.length, 0);
+});
+
+test("AssistantMount confirmation dialog displays all argument values and refuses invalid input", () => {
+  const valid = AssistantMount.dialogContent({
+    action: "submit_audit_request",
+    origin: "https://alpalbayrak91-boop.github.io",
+    effect: "irreversible",
+    arguments: {
+      target_name: "Formal/MyCheck.lean",
+      axiom_policy: "zero-classical-choice",
+      source_ref: "repo/MyCheck.lean",
+      note: "Verify zero classical choice",
+    },
+  });
+  assert.equal(valid.refusal, undefined);
+  assert.equal(valid.details["Target"], "Formal/MyCheck.lean");
+  assert.equal(valid.details["Axiom policy"], "zero-classical-choice");
+  assert.equal(valid.details["Source reference"], "repo/MyCheck.lean");
+  assert.equal(valid.details["Note"], "Verify zero classical choice");
+
+  const invalid = AssistantMount.dialogContent({
+    action: "submit_audit_request",
+    origin: "https://alpalbayrak91-boop.github.io",
+    effect: "irreversible",
+    arguments: { target_name: "", axiom_policy: "bad-policy", source_ref: "" },
+  });
+  assert.ok(invalid.refusal, "invalid submit_audit_request must refuse before opening dialog");
+});
