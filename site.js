@@ -198,5 +198,12 @@ export class AssistantMount {
 }
 
 if (typeof window !== "undefined") {
+  App.page.confirmAction = (action, args) =>
+    AssistantMount.review([{
+      action,
+      origin: new URL(document.URL).origin,
+      effect: "irreversible",
+      arguments: args,
+    }]);
   await AssistantMount.start();
 }

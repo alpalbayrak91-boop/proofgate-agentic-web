@@ -93,7 +93,7 @@ class SiteActions {
   static stageAuditRequestAction() {
     return {
       name: "stage_audit_request",
-      description: "Add or remove a reversible draft Lean 4 audit request in the visitor's browser-local queue. Undoable from the page; sends nothing to any server.",
+      description: "Add or remove a reversible draft Lean 4 audit request in the visitor's browser-local queue. Call this only when the visitor asks to stage or remove a draft. Undoable from the page; sends nothing to any server.",
       effect: "write",
       inputSchema: {
         type: "object",
@@ -139,7 +139,7 @@ class SiteActions {
   static submitAuditRequestAction() {
     return {
       name: "submit_audit_request",
-      description: "Finalize and seal a browser-local Lean 4 audit request receipt with a deterministic JCS digest. Marked irreversible so the browser confirmation dialog displays all arguments and asks the visitor for approval before sealing.",
+      description: "Finalize and seal a browser-local Lean 4 audit request receipt with a deterministic FNV-1a digest over JCS-canonical JSON. Marked irreversible so the browser confirmation dialog displays all arguments and asks the visitor for approval before sealing.",
       effect: "irreversible",
       inputSchema: {
         type: "object",

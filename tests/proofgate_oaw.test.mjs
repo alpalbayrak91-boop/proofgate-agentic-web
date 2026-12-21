@@ -191,3 +191,43 @@ test("AssistantMount confirmation dialog displays all argument values and refuse
   });
   assert.ok(invalid.refusal, "invalid submit_audit_request must refuse before opening dialog");
 });
+
+test("D1 sealDraft honors confirmAction decline/confirm and D5 phrasing is present", async () => {
+  const actions = collectActions(registerSiteActions);
+  assert.match(actions.get("stage_audit_request").description, /only when the visitor asks/i);
+
+  App.page.stagedRequests = [];
+  App.page.sealedRequests = [];
+  const staged = App.page.stageAuditRequest({
+    operation: "add",
+    target_name: "Formal/SealCheck.lean",
+    axiom_policy: "strict-standard-axioms",
+    source_ref: "https://example.com/SealCheck.lean",
+    note: "Manual Seal button check",
+  });
+  assert.equal(staged.ok, true);
+
+  let seenCall = null;
+  App.page.confirmAction = async (action, args) => {
+    seenCall = { action, args };
+    return false;
+  };
+  const cancelled = await App.page.sealDraft(staged.staged_request);
+  assert.equal(cancelled.ok, false);
+  assert.equal(cancelled.cancelled, true);
+  assert.equal(seenCall.action, "submit_audit_request");
+  assert.equal(seenCall.args.target_name, "Formal/SealCheck.lean");
+  assert.equal(App.page.stagedRequests.length, 1);
+  assert.equal(App.page.sealedRequests.length, 0);
+
+  App.page.confirmAction = async () => true;
+  const sealed = await App.page.sealDraft(staged.staged_request);
+  assert.equal(sealed.ok, true);
+  assert.equal(App.page.stagedRequests.length, 0);
+  assert.equal(App.page.sealedRequests.length, 1);
+  assert.ok(sealed.sealed_request.jcs_digest.startsWith("fnv1a-"));
+
+  // Verify browser Merkle proof helper against real receipt
+  const proofRes = await App.page.verifyReceiptMerkleProof(receiptsData.receipts[0], receiptsData.merkle_root);
+  assert.equal(proofRes.ok, true);
+});

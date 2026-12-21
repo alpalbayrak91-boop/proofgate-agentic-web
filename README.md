@@ -11,7 +11,7 @@ and real `SpecGaming-Lean v0` (`N = 1,440`) reward-hacking catches to both human
 ## Architecture
 
 - **Two-Agent Least-Privilege Network (`proofgate_lean.hocon`):**
-  - `proofgate_front`: Front-line assistant that delegates read/inspection/static verification to `lean_receipt_auditor`, manages reversible draft requests, and invokes confirmation-gated sealing.
+  - `proofgate_front`: Front-line assistant that can read catalog summaries directly (`website_list_proof_receipts`) or via `lean_receipt_auditor`, delegates single-receipt lookups and static Lean snippet checks to `lean_receipt_auditor`, manages reversible draft requests, and invokes confirmation-gated sealing.
   - `lean_receipt_auditor`: Read-only specialist sub-agent (`website_list_proof_receipts`, `website_get_proof_receipt`, `website_verify_lean_snippet`).
 - **Site Actions (`site-actions.js`):**
 
@@ -21,7 +21,7 @@ and real `SpecGaming-Lean v0` (`N = 1,440`) reward-hacking catches to both human
 | `get_proof_receipt` | `read` | Yes (`"*"`) | Full receipt with axiom list, `sorry` status, `native_decide` status, violations, SHA-256 digests, and Merkle inclusion proof. |
 | `verify_lean_snippet` | `read` | Yes (`"*"`) | Deterministic client-side Layer-1 static Lean 4 gate (`sorry`/`admit`, `native_decide`, `debug.skipKernelTC`, custom `axiom`, `unsafe`, Trojan BiDi/Tag Unicode). |
 | `stage_audit_request` | `write` | No | Add/remove a reversible draft request in browser-local queue state. |
-| `submit_audit_request` | `irreversible` | No | Seal an audit request into the browser-local audit log with a JCS digest after explicit visitor confirmation displaying every argument. |
+| `submit_audit_request` | `irreversible` | No | Seal an audit request into the browser-local audit log with an FNV-1a digest over JCS-canonical JSON after explicit visitor confirmation displaying every argument. |
 
 - **Data Provenance (`data/receipts.json`):** Generated deterministically by `scripts/generate_receipts.py` from an unmodified checkout of `proofgate` (no invented or mock receipts):
   - `PG-F01..PG-F08`: 8 real Pure-Init Lean 4 soundness modules verified statically via `python3 -m proofgate.cli check-lean`.

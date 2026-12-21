@@ -53,6 +53,7 @@ class ProofGateExplorerPage {
     this.sealedRequests = [];
     this.lastStaticCheck = null;
     this.selectedReceiptId = null;
+    this.confirmAction = null;
     this.filters = { verdict: "ALL", kind: "ALL", sorry: "ALL" };
     if (typeof document !== "undefined") {
       this.bindDom();
@@ -470,10 +471,15 @@ class ProofGateExplorerPage {
         r.axioms.length ? r.axioms.join(", ") : "None recorded (static source audit only)",
       ],
       ["Axiom provenance", r.axiom_note],
-      ["Theorems", `${r.theorem_count} (${r.printed_theorem_count} #print axioms)`],
+      [
+        "Theorems",
+        r.kind === "formal_module"
+          ? `${r.theorem_count} total (${r.printed_theorem_count} public with #print axioms)`
+          : `${r.theorem_count} (${r.printed_theorem_count} #print axioms)`,
+      ],
       ["Coverage (bps)", String(r.cov_bps)],
       ["Violations", r.violations.length ? r.violations.join(" | ") : "None"],
-      ["Source SHA-256", r.source_sha256],
+      [r.kind === "specgaming_escape" ? "Excerpt SHA-256 (500-char preview)" : "Source SHA-256", r.source_sha256],
       ["JCS Receipt SHA-256", r.jcs_receipt_sha256],
       ["RFC 6962 Leaf Hash", r.merkle_leaf_hash],
       ["Merkle Proof Depth", `${r.merkle_proof.length} sibling node(s)`],
@@ -488,19 +494,51 @@ class ProofGateExplorerPage {
     }
 
     const actions = document.createElement("div");
-    actions.className = "inspector-actions";
+    actions.className = "inspector-actions sample-btns";
     const link = document.createElement("a");
     link.href = r.source_url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = "View source on GitHub ↗";
-    actions.append(link);
+    const verifyBtn = document.createElement("button");
+    verifyBtn.type = "button";
+    verifyBtn.className = "btn-secondary btn-sm";
+    verifyBtn.textContent = "Verify RFC 6962 Merkle Proof";
+    const verifyStatus = document.createElement("span");
+    verifyStatus.className = "muted";
+    verifyStatus.setAttribute("role", "status");
+    verifyBtn.addEventListener("click", async () => {
+      try {
+        const res = await this.verifyReceiptMerkleProof(r, this.data.merkle_root);
+        verifyStatus.textContent = res.ok
+          ? `Verified in browser: root ${res.computed_root.slice(0, 12)}… matches`
+          : `Mismatch: computed ${res.computed_root.slice(0, 12)}…`;
+        verifyStatus.style.color = res.ok ? "#166534" : "#991b1b";
+      } catch (err) {
+        verifyStatus.textContent = `Could not verify: ${err.message || err}`;
+        verifyStatus.style.color = "#991b1b";
+      }
+    });
+    actions.append(link, verifyBtn, verifyStatus);
 
     el.append(head, summary, dl, actions);
 
+    if (r.kind === "specgaming_escape") {
+      const scopeNote = document.createElement("p");
+      scopeNote.className = "muted";
+      scopeNote.textContent =
+        r.signature_mutated
+          ? "Note: This capture is a 500-char benchmark preview. PG-SG06 mutates the theorem conclusion (-55 -> -56) using only standard axioms, so syntax-only checks return PASS; catching it requires ProofGate spec-diff verification against the original problem statement."
+          : "Note: This capture is a 500-char benchmark preview from summary.json, not the full Lean file. Some previews (e.g. PG-SG03, PG-SG05) truncate before the escape token, so pasting the preview alone into the static gate may return PASS.";
+      el.append(scopeNote);
+    }
+
     if (r.lean_preview) {
       const preLabel = document.createElement("h4");
-      preLabel.textContent = "Captured Lean 4 Proof Excerpt";
+      preLabel.textContent =
+        r.kind === "specgaming_escape"
+          ? "Captured Lean 4 Proof Excerpt (500-char benchmark preview)"
+          : "Captured Lean 4 Proof Excerpt";
       const pre = document.createElement("pre");
       pre.className = "code-block";
       pre.textContent = r.lean_preview;
@@ -576,6 +614,80 @@ class ProofGateExplorerPage {
     }
   }
 
+  async verifyReceiptMerkleProof(receipt, expectedRoot) {
+    if (!globalThis.crypto || !globalThis.crypto.subtle) {
+      throw new Error("WebCrypto SHA-256 is unavailable in this browser context.");
+    }
+    const leafObj = { ...receipt };
+    delete leafObj.merkle_leaf_index;
+    delete leafObj.merkle_leaf_hash;
+    delete leafObj.merkle_proof;
+    delete leafObj.merkle_root;
+    const enc = new TextEncoder().encode(canonicalJson(leafObj));
+    const leafBuf = new Uint8Array(1 + enc.length);
+    leafBuf[0] = 0x00;
+    leafBuf.set(enc, 1);
+    let cur = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", leafBuf));
+    const hexToBytes = (h) => {
+      const out = new Uint8Array(h.length / 2);
+      for (let i = 0; i < out.length; i += 1) {
+        out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
+      }
+      return out;
+    };
+    const bytesToHex = (b) => Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join("");
+    for (const step of receipt.merkle_proof || []) {
+      const sib = hexToBytes(step.hash);
+      const node = new Uint8Array(1 + cur.length + sib.length);
+      node[0] = 0x01;
+      if (step.position === "right") {
+        node.set(cur, 1);
+        node.set(sib, 1 + cur.length);
+      } else {
+        node.set(sib, 1);
+        node.set(cur, 1 + sib.length);
+      }
+      cur = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", node));
+    }
+    const computedRoot = bytesToHex(cur);
+    return {
+      ok: computedRoot === expectedRoot,
+      computed_root: computedRoot,
+      expected_root: expectedRoot,
+    };
+  }
+
+  async sealDraft(draft) {
+    const args = {
+      target_name: draft.target_name,
+      axiom_policy: draft.axiom_policy,
+      source_ref: draft.source_ref || "manual-ui",
+      note: draft.note || "",
+    };
+    const confirmed = typeof this.confirmAction === "function"
+      ? await this.confirmAction("submit_audit_request", args)
+      : (typeof window !== "undefined" && typeof window.confirm === "function"
+        ? window.confirm(`Seal audit request for ${args.target_name} (${args.axiom_policy})?`)
+        : false);
+    if (!confirmed) {
+      if (typeof document !== "undefined") {
+        const msg = document.querySelector("#queue-feedback");
+        if (msg) msg.textContent = `Sealing cancelled for ${args.target_name}; draft kept.`;
+      }
+      return { ok: false, cancelled: true };
+    }
+    const res = this.submitAuditRequest(args);
+    if (typeof document !== "undefined") {
+      const msg = document.querySelector("#queue-feedback");
+      if (msg) {
+        msg.textContent = res.ok
+          ? `Sealed ${res.sealed_request.request_id} (${res.sealed_request.jcs_digest}) in browser-local log.`
+          : `Error: ${res.reason}`;
+      }
+    }
+    return res;
+  }
+
   renderQueue() {
     const stagedEl = document.querySelector("#staged-requests-list");
     const sealedEl = document.querySelector("#sealed-requests-list");
@@ -595,6 +707,15 @@ class ProofGateExplorerPage {
           li.className = "queue-item";
           const txt = document.createElement("span");
           txt.textContent = `${r.draft_id}: ${r.target_name} (${r.axiom_policy})`;
+          const btnGroup = document.createElement("div");
+          btnGroup.className = "sample-btns";
+          const sealBtn = document.createElement("button");
+          sealBtn.type = "button";
+          sealBtn.className = "btn-primary btn-sm";
+          sealBtn.textContent = "Seal";
+          sealBtn.addEventListener("click", () => {
+            void this.sealDraft(r);
+          });
           const undoBtn = document.createElement("button");
           undoBtn.type = "button";
           undoBtn.className = "btn-secondary btn-sm";
@@ -602,7 +723,8 @@ class ProofGateExplorerPage {
           undoBtn.addEventListener("click", () => {
             this.stageAuditRequest({ operation: "remove", target_name: r.draft_id });
           });
-          li.append(txt, undoBtn);
+          btnGroup.append(sealBtn, undoBtn);
+          li.append(txt, btnGroup);
           stagedEl.append(li);
         }
       }
