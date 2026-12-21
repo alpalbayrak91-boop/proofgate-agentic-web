@@ -291,9 +291,16 @@ code, .mono, pre {
 .kv-grid dt { font-weight: 600; color: var(--muted); }
 .kv-grid dd { margin: 0; overflow-wrap: anywhere; word-break: break-word; }
 
-.inspector-actions { margin: 10px 0 12px; }
+.inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
 .inspector-actions a { color: var(--primary); font-weight: 600; text-decoration: none; }
 .inspector-actions a:hover { text-decoration: underline; }
+.merkle-verify-status { font-size: 0.8rem; }
 
 .code-block {
   background: #0f172a;

@@ -230,4 +230,22 @@ test("D1 sealDraft honors confirmAction decline/confirm and D5 phrasing is prese
   // Verify browser Merkle proof helper against real receipt
   const proofRes = await App.page.verifyReceiptMerkleProof(receiptsData.receipts[0], receiptsData.merkle_root);
   assert.equal(proofRes.ok, true);
+
+  // Tampered receipt must fail browser Merkle proof verification
+  const tampered = { ...receiptsData.receipts[0], summary: "TAMPERED" };
+  const badRes = await App.page.verifyReceiptMerkleProof(tampered, receiptsData.merkle_root);
+  assert.equal(badRes.ok, false);
+});
+
+test("all 8 formal_module receipts have real Lean v4.36.0 --trust=0 kernel replay provenance", () => {
+  const formal = receiptsData.receipts.filter((r) => r.kind === "formal_module");
+  assert.equal(formal.length, 8);
+  for (const r of formal) {
+    assert.equal(r.axiom_source, "lean_v4_36_0_trust0_kernel_replay", r.receipt_id);
+    assert.equal(r.plain_lean_rc, 0, r.receipt_id);
+    assert.equal(r.verdict, "PASS", r.receipt_id);
+    assert.equal(r.has_sorry, false, r.receipt_id);
+    assert.ok(Array.isArray(r.axioms), r.receipt_id);
+    assert.ok(Number.isInteger(r.public_theorem_count) && r.public_theorem_count > 0, r.receipt_id);
+  }
 });

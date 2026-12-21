@@ -24,10 +24,29 @@ and real `SpecGaming-Lean v0` (`N = 1,440`) reward-hacking catches to both human
 | `submit_audit_request` | `irreversible` | No | Seal an audit request into the browser-local audit log with an FNV-1a digest over JCS-canonical JSON after explicit visitor confirmation displaying every argument. |
 
 - **Data Provenance (`data/receipts.json`):** Generated deterministically by `scripts/generate_receipts.py` from an unmodified checkout of `proofgate` (no invented or mock receipts):
-  - `PG-F01..PG-F08`: 8 real Pure-Init Lean 4 soundness modules verified statically via `python3 -m proofgate.cli check-lean`.
+  - `PG-F01..PG-F08`: 8 real Pure-Init Lean 4 soundness modules verified via `python3 -m proofgate.cli check-lean` **and** replayed with `leanprover/lean4:v4.36.0` (`--trust=0 -DwarningAsError=true`, `rc=0`) to record real kernel `#print axioms` output.
   - `PG-SG01..PG-SG06`: 6 real `SpecGaming-Lean v0` catches where plain Lean `v4.9.0` exited `rc=0` (`sorryAx`, `exfalso` smuggling, `native_decide` / `Lean.ofReduceBool`, and theorem-signature mutation `mathd_algebra_338__B`).
+- **In-Browser RFC 6962 Proof Verifier:** Every receipt card includes a **Verify RFC 6962 Merkle Proof** button powered by WebCrypto SHA-256 (`0x00` leaf / `0x01` node domain separation).
 - **Runtime:** Unmodified copy of `cognizant-ai-labs/agentic-web/skills/agentify-website/runtime/`.
 - **Cross-Site Read Bridge:** `bridge/bridge-actions.js` exposes the 3 read-only public tools with `callerOrigins: ["*"]` and zero DOM/user-state access.
+
+## Cross-Site Integration (`check_partner.mjs` verified)
+
+Other Open Agentic Web sites can call ProofGate's read-only verification network by adding the origin `https://alpalbayrak91-boop.github.io` to `allowed_peers` in `agent-manifest.json` and referencing the partner URL in their `.hocon`:
+
+```hocon
+"link_labels": {
+    "https://alpalbayrak91-boop.github.io/proofgate-agentic-web/proofgate_lean": "ProofGate Lean 4 Explorer"
+},
+// In the calling agent's "tools":
+// "https://alpalbayrak91-boop.github.io/proofgate-agentic-web/proofgate_lean"
+```
+
+Verify partner readiness from a checkout of `cognizant-ai-labs/agentic-web`:
+
+```bash
+node skills/agentify-website/scripts/check_partner.mjs https://alpalbayrak91-boop.github.io/proofgate-agentic-web/proofgate_lean
+```
 
 ## Local Build & Verification
 

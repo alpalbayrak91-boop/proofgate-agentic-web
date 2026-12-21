@@ -468,7 +468,11 @@ class ProofGateExplorerPage {
       ["native_decide", String(r.has_native_decide)],
       [
         "Axioms",
-        r.axioms.length ? r.axioms.join(", ") : "None recorded (static source audit only)",
+        r.axioms.length
+          ? r.axioms.join(", ")
+          : (r.axiom_source === "lean_v4_36_0_trust0_kernel_replay"
+            ? "None (0 kernel axioms)"
+            : "None recorded (static source audit only)"),
       ],
       ["Axiom provenance", r.axiom_note],
       [

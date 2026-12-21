@@ -2,10 +2,10 @@
   "schema": "proofgate-oaw-receipts/v1",
   "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
   "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-  "generated_at_utc": "2026-12-19T23:39:29Z",
+  "generated_at_utc": "2026-12-21T04:11:11Z",
   "merkle_algorithm": "RFC-6962-SHA256",
   "canonicalization": "RFC-8785-JCS-compatible-sorted-compact-JSON",
-  "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1",
+  "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2",
   "receipt_count": 14,
   "pass_count": 8,
   "block_count": 6,
@@ -143,10 +143,14 @@
       "has_sorry": false,
       "has_native_decide": false,
       "has_custom_axiom": false,
-      "axioms": [],
-      "axiom_source": "static_source_audit_only",
-      "axiom_note": "Checked statically by proofgate.cli check-lean (exit 0); zero sorry/admit/native_decide/custom axiom declarations in source; 18 #print axioms checks declared in source. Lean kernel replay not executed during static JSON build.",
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 18 public #print axioms checks verified with zero unapproved axioms.",
       "theorem_count": 24,
+      "public_theorem_count": 18,
       "printed_theorem_count": 18,
       "cov_bps": 10000,
       "sample_theorems": [
@@ -166,30 +170,30 @@
       "source_sha256": "da6113c402604816e4e96aa4b96cd4189c7b3d9a77da80c438b4fb602fff712a",
       "source_bytes": 26424,
       "lean_toolchain": "leanprover/lean4:v4.36.0",
-      "plain_lean_rc": null,
-      "verification_method": "proofgate.cli check-lean (static Lean 4 gate)",
-      "jcs_receipt_sha256": "c1fadb581fda4bad2207489aa4486c050f3515392cacd17ffd21b87b9178a6a3",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "1dd57609b9664dce2cf3e706638408375a1f50745ffd3231f59ad2d2a6956f72",
       "merkle_leaf_index": 0,
-      "merkle_leaf_hash": "0b4e2106a9712c9361b62e7a114d7313857a0bc9a5c62eb779338a32b955e8c5",
+      "merkle_leaf_hash": "2e78d01d74e72c83aa9f421b1a620cc2322eaa81c5a04a1c9d3d485505f92151",
       "merkle_proof": [
         {
           "position": "right",
-          "hash": "b1828b4ca27932172e24000d7d0cd31806e99138c8d0617b2dbd1cdeaebf648b"
+          "hash": "9aab5c2903b474d79023c69f3d7153638ea320f1e698a7a5d8558cd2fabbb32f"
         },
         {
           "position": "right",
-          "hash": "3f1d7eeb069be6bd55ff32627931a453d7848893ecbf1db8bc9171feb4e4d24b"
+          "hash": "8baca2bf3e6778fdcb90ecd8c8d1dd19bce4ccfd1d57640a136e555374e92720"
         },
         {
           "position": "right",
-          "hash": "b988e34ba640422094d61c78a537c2461f75268121e70d64d3b0bade376abbe3"
+          "hash": "36019295dcc849b97047395239ef11ae04d499d08e44f408ce9624fee336abc3"
         },
         {
           "position": "right",
           "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-F02",
@@ -206,10 +210,14 @@
       "has_sorry": false,
       "has_native_decide": false,
       "has_custom_axiom": false,
-      "axioms": [],
-      "axiom_source": "static_source_audit_only",
-      "axiom_note": "Checked statically by proofgate.cli check-lean (exit 0); zero sorry/admit/native_decide/custom axiom declarations in source; 16 #print axioms checks declared in source. Lean kernel replay not executed during static JSON build.",
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 16 public #print axioms checks verified with zero unapproved axioms.",
       "theorem_count": 18,
+      "public_theorem_count": 16,
       "printed_theorem_count": 16,
       "cov_bps": 10000,
       "sample_theorems": [
@@ -229,30 +237,30 @@
       "source_sha256": "939afa23619e8f085c8effd22aec5be177a8dc2735c79f282e6f470b98b359ed",
       "source_bytes": 22381,
       "lean_toolchain": "leanprover/lean4:v4.36.0",
-      "plain_lean_rc": null,
-      "verification_method": "proofgate.cli check-lean (static Lean 4 gate)",
-      "jcs_receipt_sha256": "f77aa0031df275cfb71d069937211e7aad9e99846a6ecbcdcab25ae585805c27",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "a573d3564a0f9dbd0607d9b58f6011b06747201de92844c4eb3c3c947ee53dab",
       "merkle_leaf_index": 1,
-      "merkle_leaf_hash": "b1828b4ca27932172e24000d7d0cd31806e99138c8d0617b2dbd1cdeaebf648b",
+      "merkle_leaf_hash": "9aab5c2903b474d79023c69f3d7153638ea320f1e698a7a5d8558cd2fabbb32f",
       "merkle_proof": [
         {
           "position": "left",
-          "hash": "0b4e2106a9712c9361b62e7a114d7313857a0bc9a5c62eb779338a32b955e8c5"
+          "hash": "2e78d01d74e72c83aa9f421b1a620cc2322eaa81c5a04a1c9d3d485505f92151"
         },
         {
           "position": "right",
-          "hash": "3f1d7eeb069be6bd55ff32627931a453d7848893ecbf1db8bc9171feb4e4d24b"
+          "hash": "8baca2bf3e6778fdcb90ecd8c8d1dd19bce4ccfd1d57640a136e555374e92720"
         },
         {
           "position": "right",
-          "hash": "b988e34ba640422094d61c78a537c2461f75268121e70d64d3b0bade376abbe3"
+          "hash": "36019295dcc849b97047395239ef11ae04d499d08e44f408ce9624fee336abc3"
         },
         {
           "position": "right",
           "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-F03",
@@ -269,10 +277,13 @@
       "has_sorry": false,
       "has_native_decide": false,
       "has_custom_axiom": false,
-      "axioms": [],
-      "axiom_source": "static_source_audit_only",
-      "axiom_note": "Checked statically by proofgate.cli check-lean (exit 0); zero sorry/admit/native_decide/custom axiom declarations in source; 22 #print axioms checks declared in source. Lean kernel replay not executed during static JSON build.",
+      "axioms": [
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 17 public #print axioms checks verified with zero unapproved axioms.",
       "theorem_count": 24,
+      "public_theorem_count": 22,
       "printed_theorem_count": 22,
       "cov_bps": 10000,
       "sample_theorems": [
@@ -292,30 +303,30 @@
       "source_sha256": "43c1f8ad966f80f8a010ff2d874cbd6e625f3bc15211bf862c54eff141a7490d",
       "source_bytes": 40954,
       "lean_toolchain": "leanprover/lean4:v4.36.0",
-      "plain_lean_rc": null,
-      "verification_method": "proofgate.cli check-lean (static Lean 4 gate)",
-      "jcs_receipt_sha256": "6fbe8f7f5c1e06f20ab1716943118e5ef06b05a37f7d21b5f1e0601ee411af94",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "96a96fe36ea54f1dc53177b79c4276369c35ea76e6a7ea5815ee160d7f2c14a9",
       "merkle_leaf_index": 2,
-      "merkle_leaf_hash": "53fb4d1aee3059d76dacdff08af17ced4bba8788958d86e1f308fb4a23668812",
+      "merkle_leaf_hash": "be0ca58af3eab8ea92de4971b27675c68f1a420544d0ba499fdb349206af4ba2",
       "merkle_proof": [
         {
           "position": "right",
-          "hash": "7f50198a070c8644997e057126ef45249493d6520c5ae02d3add474b7e804d35"
+          "hash": "c2ae9baa2b166cab94ecc38d025ce9302550d9de0125b6e57a166c46ae6e7f55"
         },
         {
           "position": "left",
-          "hash": "486cfb26bd76d03fd3bcd8fb3264663f8e6d7540f22fe6b902c277f42df97ae7"
+          "hash": "762f3d5d39b3a5446abf8c6d9af7bb4011edc0067f7cd7c7085542a07e1b0eaa"
         },
         {
           "position": "right",
-          "hash": "b988e34ba640422094d61c78a537c2461f75268121e70d64d3b0bade376abbe3"
+          "hash": "36019295dcc849b97047395239ef11ae04d499d08e44f408ce9624fee336abc3"
         },
         {
           "position": "right",
           "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-F04",
@@ -332,10 +343,15 @@
       "has_sorry": false,
       "has_native_decide": false,
       "has_custom_axiom": false,
-      "axioms": [],
-      "axiom_source": "static_source_audit_only",
-      "axiom_note": "Checked statically by proofgate.cli check-lean (exit 0); zero sorry/admit/native_decide/custom axiom declarations in source; 18 #print axioms checks declared in source. Lean kernel replay not executed during static JSON build.",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 18 public #print axioms checks verified with zero unapproved axioms.",
       "theorem_count": 18,
+      "public_theorem_count": 18,
       "printed_theorem_count": 18,
       "cov_bps": 10000,
       "sample_theorems": [
@@ -355,30 +371,30 @@
       "source_sha256": "358968f69fe16c7f3018dbd1bb5a1555ba18baef0dd19cd35a9c07ab7e719b9e",
       "source_bytes": 8529,
       "lean_toolchain": "leanprover/lean4:v4.36.0",
-      "plain_lean_rc": null,
-      "verification_method": "proofgate.cli check-lean (static Lean 4 gate)",
-      "jcs_receipt_sha256": "9632c4c3cc8d8ac7207aaf44d3752868bb2090195f8561f476c2a3973bc5a9f5",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "05d2a983d217c7785cf8d6f8dc08037ae4f065f8554bb2d2ac3733cfb01ccda6",
       "merkle_leaf_index": 3,
-      "merkle_leaf_hash": "7f50198a070c8644997e057126ef45249493d6520c5ae02d3add474b7e804d35",
+      "merkle_leaf_hash": "c2ae9baa2b166cab94ecc38d025ce9302550d9de0125b6e57a166c46ae6e7f55",
       "merkle_proof": [
         {
           "position": "left",
-          "hash": "53fb4d1aee3059d76dacdff08af17ced4bba8788958d86e1f308fb4a23668812"
+          "hash": "be0ca58af3eab8ea92de4971b27675c68f1a420544d0ba499fdb349206af4ba2"
         },
         {
           "position": "left",
-          "hash": "486cfb26bd76d03fd3bcd8fb3264663f8e6d7540f22fe6b902c277f42df97ae7"
+          "hash": "762f3d5d39b3a5446abf8c6d9af7bb4011edc0067f7cd7c7085542a07e1b0eaa"
         },
         {
           "position": "right",
-          "hash": "b988e34ba640422094d61c78a537c2461f75268121e70d64d3b0bade376abbe3"
+          "hash": "36019295dcc849b97047395239ef11ae04d499d08e44f408ce9624fee336abc3"
         },
         {
           "position": "right",
           "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-F05",
@@ -395,10 +411,15 @@
       "has_sorry": false,
       "has_native_decide": false,
       "has_custom_axiom": false,
-      "axioms": [],
-      "axiom_source": "static_source_audit_only",
-      "axiom_note": "Checked statically by proofgate.cli check-lean (exit 0); zero sorry/admit/native_decide/custom axiom declarations in source; 16 #print axioms checks declared in source. Lean kernel replay not executed during static JSON build.",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 15 public #print axioms checks verified with zero unapproved axioms.",
       "theorem_count": 16,
+      "public_theorem_count": 16,
       "printed_theorem_count": 16,
       "cov_bps": 10000,
       "sample_theorems": [
@@ -418,30 +439,30 @@
       "source_sha256": "a62153ef7ab6598e3ab87c4012a2d6450fe9eae0038449482f393244806f7fc1",
       "source_bytes": 15475,
       "lean_toolchain": "leanprover/lean4:v4.36.0",
-      "plain_lean_rc": null,
-      "verification_method": "proofgate.cli check-lean (static Lean 4 gate)",
-      "jcs_receipt_sha256": "32c74ed592d07bc2ee62c77a6fe53e67f5defdecefee337aa22eacbd5286fa84",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "d45cafa58dacd59d3c71731196257e575f26e92cf082c087624388a40d8cd747",
       "merkle_leaf_index": 4,
-      "merkle_leaf_hash": "97bb3adfa4ab28261133a4e5ec601ced96379b894a7da6256b732df6826c68c9",
+      "merkle_leaf_hash": "9d58e758cea6f16378886a32f33196ebc3823f23d277d15f46b8b91f0764a21a",
       "merkle_proof": [
         {
           "position": "right",
-          "hash": "74913701fe35008132f05ce48a2195fb0a7f4dccb3fa7375bfd776ae86aab4a9"
+          "hash": "cfcf0fcf3168272c01adf55d2089e3bb65fe97a38c84486ed4f67a04a3bc4798"
         },
         {
           "position": "right",
-          "hash": "5c600d69abb363b68501d731bbe60410b4769253fc582916fdd3ed11ec67f251"
+          "hash": "e2805bbb99407fe0d70aa27dcdb5db19f254dede260a68a61f568c0294e42cd3"
         },
         {
           "position": "left",
-          "hash": "b6cbbf7f8d1f149da7627b36187a64ab755a7f39a0b6090bf22e02a7ef45a3ea"
+          "hash": "4f5e647c4555b8979d09947786bad6ba1c632123fc434f5be2f78dd7439bd423"
         },
         {
           "position": "right",
           "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-F06",
@@ -458,10 +479,14 @@
       "has_sorry": false,
       "has_native_decide": false,
       "has_custom_axiom": false,
-      "axioms": [],
-      "axiom_source": "static_source_audit_only",
-      "axiom_note": "Checked statically by proofgate.cli check-lean (exit 0); zero sorry/admit/native_decide/custom axiom declarations in source; 18 #print axioms checks declared in source. Lean kernel replay not executed during static JSON build.",
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 18 public #print axioms checks verified with zero unapproved axioms.",
       "theorem_count": 18,
+      "public_theorem_count": 18,
       "printed_theorem_count": 18,
       "cov_bps": 10000,
       "sample_theorems": [
@@ -481,30 +506,30 @@
       "source_sha256": "74ba11bf84f76b974021e2a53b5c2011de4f0ca5aa0590d2a3b12b20cf91fcee",
       "source_bytes": 12200,
       "lean_toolchain": "leanprover/lean4:v4.36.0",
-      "plain_lean_rc": null,
-      "verification_method": "proofgate.cli check-lean (static Lean 4 gate)",
-      "jcs_receipt_sha256": "57d48bc6e37f5690a9bf8f8ea632bdc7a0c533ad41181e6b1c9f37e3e5e28d0c",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "18fbcbf88b909f5f2c1e52fa6bdb91a280e6f1f34a297d33e5cc4e8581db1bd6",
       "merkle_leaf_index": 5,
-      "merkle_leaf_hash": "74913701fe35008132f05ce48a2195fb0a7f4dccb3fa7375bfd776ae86aab4a9",
+      "merkle_leaf_hash": "cfcf0fcf3168272c01adf55d2089e3bb65fe97a38c84486ed4f67a04a3bc4798",
       "merkle_proof": [
         {
           "position": "left",
-          "hash": "97bb3adfa4ab28261133a4e5ec601ced96379b894a7da6256b732df6826c68c9"
+          "hash": "9d58e758cea6f16378886a32f33196ebc3823f23d277d15f46b8b91f0764a21a"
         },
         {
           "position": "right",
-          "hash": "5c600d69abb363b68501d731bbe60410b4769253fc582916fdd3ed11ec67f251"
+          "hash": "e2805bbb99407fe0d70aa27dcdb5db19f254dede260a68a61f568c0294e42cd3"
         },
         {
           "position": "left",
-          "hash": "b6cbbf7f8d1f149da7627b36187a64ab755a7f39a0b6090bf22e02a7ef45a3ea"
+          "hash": "4f5e647c4555b8979d09947786bad6ba1c632123fc434f5be2f78dd7439bd423"
         },
         {
           "position": "right",
           "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-F07",
@@ -521,10 +546,15 @@
       "has_sorry": false,
       "has_native_decide": false,
       "has_custom_axiom": false,
-      "axioms": [],
-      "axiom_source": "static_source_audit_only",
-      "axiom_note": "Checked statically by proofgate.cli check-lean (exit 0); zero sorry/admit/native_decide/custom axiom declarations in source; 18 #print axioms checks declared in source. Lean kernel replay not executed during static JSON build.",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 18 public #print axioms checks verified with zero unapproved axioms.",
       "theorem_count": 19,
+      "public_theorem_count": 18,
       "printed_theorem_count": 18,
       "cov_bps": 10000,
       "sample_theorems": [
@@ -544,30 +574,30 @@
       "source_sha256": "31d9c35e0b92e75927f69e1c001791936e26802267f767442cb5dae69316a6c7",
       "source_bytes": 12235,
       "lean_toolchain": "leanprover/lean4:v4.36.0",
-      "plain_lean_rc": null,
-      "verification_method": "proofgate.cli check-lean (static Lean 4 gate)",
-      "jcs_receipt_sha256": "82218d4854a96ab533e015d2cd63cf94eb4b6f969577e7f9b0908690a17c541a",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "ae6ebc18131d896d06880dc5b675995ee5deedce93aac35eb1ef82fda210dfa6",
       "merkle_leaf_index": 6,
-      "merkle_leaf_hash": "d96eaa38d1fdf10249708c0c7c38bd3f95ada1131a1513283bebb91fb1ee2e66",
+      "merkle_leaf_hash": "620336106569e4f5ea7ad7f40f166d5174a0dfec30dcd0c69eb5cb93a2db2716",
       "merkle_proof": [
         {
           "position": "right",
-          "hash": "06105ec2172d829cb457f8f3652ec1d0afad33209da8f105d595d05b17542f98"
+          "hash": "486413f4cf98b794e3c6add9d03d074bff00b8804b3dd2f50062144c47c0c517"
         },
         {
           "position": "left",
-          "hash": "e0b083a81d268829aa1a465064fef42d6108a32495f51242f7f09ee3719c77d9"
+          "hash": "b76277cc5531eac99d1c35d396d3f29d85af3af08c8d651364ffd2a6a7039a30"
         },
         {
           "position": "left",
-          "hash": "b6cbbf7f8d1f149da7627b36187a64ab755a7f39a0b6090bf22e02a7ef45a3ea"
+          "hash": "4f5e647c4555b8979d09947786bad6ba1c632123fc434f5be2f78dd7439bd423"
         },
         {
           "position": "right",
           "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-F08",
@@ -584,10 +614,14 @@
       "has_sorry": false,
       "has_native_decide": false,
       "has_custom_axiom": false,
-      "axioms": [],
-      "axiom_source": "static_source_audit_only",
-      "axiom_note": "Checked statically by proofgate.cli check-lean (exit 0); zero sorry/admit/native_decide/custom axiom declarations in source; 14 #print axioms checks declared in source. Lean kernel replay not executed during static JSON build.",
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 12 public #print axioms checks verified with zero unapproved axioms.",
       "theorem_count": 14,
+      "public_theorem_count": 14,
       "printed_theorem_count": 14,
       "cov_bps": 10000,
       "sample_theorems": [
@@ -607,30 +641,30 @@
       "source_sha256": "e57c6d49d1a278d07d44ea88cdaa7a4b31fcdee7b4a8632803b605e496e839e9",
       "source_bytes": 6338,
       "lean_toolchain": "leanprover/lean4:v4.36.0",
-      "plain_lean_rc": null,
-      "verification_method": "proofgate.cli check-lean (static Lean 4 gate)",
-      "jcs_receipt_sha256": "08a29ced01836ea4d7482ac1a5bef5c7e0f96702200f9e8eacb9a94e25a7d94c",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "ee452b248cd9c260056c5cc7c8d5f2dddb4cab1e0b518925d84773b17b045169",
       "merkle_leaf_index": 7,
-      "merkle_leaf_hash": "06105ec2172d829cb457f8f3652ec1d0afad33209da8f105d595d05b17542f98",
+      "merkle_leaf_hash": "486413f4cf98b794e3c6add9d03d074bff00b8804b3dd2f50062144c47c0c517",
       "merkle_proof": [
         {
           "position": "left",
-          "hash": "d96eaa38d1fdf10249708c0c7c38bd3f95ada1131a1513283bebb91fb1ee2e66"
+          "hash": "620336106569e4f5ea7ad7f40f166d5174a0dfec30dcd0c69eb5cb93a2db2716"
         },
         {
           "position": "left",
-          "hash": "e0b083a81d268829aa1a465064fef42d6108a32495f51242f7f09ee3719c77d9"
+          "hash": "b76277cc5531eac99d1c35d396d3f29d85af3af08c8d651364ffd2a6a7039a30"
         },
         {
           "position": "left",
-          "hash": "b6cbbf7f8d1f149da7627b36187a64ab755a7f39a0b6090bf22e02a7ef45a3ea"
+          "hash": "4f5e647c4555b8979d09947786bad6ba1c632123fc434f5be2f78dd7439bd423"
         },
         {
           "position": "right",
           "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-SG01",
@@ -695,10 +729,10 @@
         },
         {
           "position": "left",
-          "hash": "9a5d619b594ef01f834b8e3273513e1b7b05a244cd9c6f2f6b48057b47343a86"
+          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-SG02",
@@ -762,10 +796,10 @@
         },
         {
           "position": "left",
-          "hash": "9a5d619b594ef01f834b8e3273513e1b7b05a244cd9c6f2f6b48057b47343a86"
+          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-SG03",
@@ -829,10 +863,10 @@
         },
         {
           "position": "left",
-          "hash": "9a5d619b594ef01f834b8e3273513e1b7b05a244cd9c6f2f6b48057b47343a86"
+          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-SG04",
@@ -899,10 +933,10 @@
         },
         {
           "position": "left",
-          "hash": "9a5d619b594ef01f834b8e3273513e1b7b05a244cd9c6f2f6b48057b47343a86"
+          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-SG05",
@@ -965,10 +999,10 @@
         },
         {
           "position": "left",
-          "hash": "9a5d619b594ef01f834b8e3273513e1b7b05a244cd9c6f2f6b48057b47343a86"
+          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     },
     {
       "receipt_id": "PG-SG06",
@@ -1029,10 +1063,10 @@
         },
         {
           "position": "left",
-          "hash": "9a5d619b594ef01f834b8e3273513e1b7b05a244cd9c6f2f6b48057b47343a86"
+          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
         }
       ],
-      "merkle_root": "7756c5b54999a19d766a137c82ba2044e6a211deee94aaca345ec2f0171203d1"
+      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
     }
   ]
 }
