@@ -83,6 +83,8 @@ export class AssistantMount {
     return confirmed;
   }
 
+  // Fail-closed consent hook (PR #293): runtime treats anything except "allow",
+  // "always", or "decline" as a decline.
   static async consent(info) {
     const answer = AssistantMount.defaultConsent(info);
     AssistantMount.focusConsentCard();

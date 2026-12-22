@@ -15,6 +15,8 @@ import { App } from "../script.js";
 import { registerActions as registerSiteActions } from "../site-actions.js";
 import { registerActions as registerBridgeActions } from "../bridge/bridge-actions.js";
 import { AssistantMount } from "../site.js";
+import { Engine } from "../runtime/engine.js";
+import { OtariConnect } from "../runtime/otari-connect.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const receiptsPath = path.join(__dirname, "..", "data", "receipts.json");
@@ -248,4 +250,55 @@ test("all 8 formal_module receipts have real Lean v4.36.0 --trust=0 kernel repla
     assert.ok(Array.isArray(r.axioms), r.receipt_id);
     assert.ok(Number.isInteger(r.public_theorem_count) && r.public_theorem_count > 0, r.receipt_id);
   }
+});
+
+test("verifyAllReceiptsMerkleProofs verifies 14/14 receipts against committed root", async () => {
+  const res = await App.page.verifyAllReceiptsMerkleProofs();
+  assert.equal(res.ok, true);
+  assert.equal(res.total, 14);
+  assert.equal(res.verified_count, 14);
+  assert.deepEqual(res.failed_ids, []);
+  assert.equal(res.merkle_root, receiptsData.merkle_root);
+  assert.ok(typeof res.duration_ms === "number" && res.duration_ms >= 0);
+});
+
+test("simulateTamperMerkleProof detects 1-byte mutation without mutating original receipt", async () => {
+  const original = receiptsData.receipts[0];
+  const originalSummary = original.summary;
+  const res = await App.page.simulateTamperMerkleProof(original, receiptsData.merkle_root);
+  assert.equal(res.ok, false);
+  assert.equal(res.tamper_detected, true);
+  assert.equal(res.mutated_field, "summary");
+  assert.notEqual(res.computed_root, res.expected_root);
+  assert.equal(original.summary, originalSummary);
+});
+
+test("upstream PR #293 Engine.requestConsent fails closed on unknown hook answers", async () => {
+  const engine = new Engine();
+  for (const badAnswer of [undefined, "", "bogus"]) {
+    engine.onConsent = async () => badAnswer;
+    const decision = await engine.requestConsent({
+      peerOrigin: "https://peer.example",
+      peerLabel: "Peer",
+      action: "read_status",
+    });
+    assert.equal(decision, "decline", `expected decline for ${JSON.stringify(badAnswer)}`);
+  }
+  engine.onConsent = async () => "allow";
+  assert.equal(
+    await engine.requestConsent({ peerOrigin: "https://peer.example", peerLabel: "Peer", action: "read_status" }),
+    "allow"
+  );
+});
+
+test("upstream PR #298/#299 OtariConnect routes US and EU sign-in hosts cleanly", () => {
+  const us = OtariConnect.signInFor("us");
+  assert.equal(us.issuer, "https://api.otari.ai");
+  assert.equal(us.authorize, "https://api.otari.ai/api/v1/oauth/apps/authorize");
+  assert.equal(us.token, "https://api.otari.ai/api/v1/oauth/apps/token");
+
+  const eu = OtariConnect.signInFor("eu");
+  assert.equal(eu.issuer, "https://eu.api.otari.ai");
+  assert.equal(eu.authorize, "https://eu.api.otari.ai/api/v1/oauth/apps/authorize");
+  assert.equal(eu.token, "https://eu.api.otari.ai/api/v1/oauth/apps/token");
 });

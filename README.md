@@ -26,8 +26,8 @@ and real `SpecGaming-Lean v0` (`N = 1,440`) reward-hacking catches to both human
 - **Data Provenance (`data/receipts.json`):** Generated deterministically by `scripts/generate_receipts.py` from an unmodified checkout of `proofgate` (no invented or mock receipts):
   - `PG-F01..PG-F08`: 8 real Pure-Init Lean 4 soundness modules verified via `python3 -m proofgate.cli check-lean` **and** replayed with `leanprover/lean4:v4.36.0` (`--trust=0 -DwarningAsError=true`, `rc=0`) to record real kernel `#print axioms` output.
   - `PG-SG01..PG-SG06`: 6 real `SpecGaming-Lean v0` catches where plain Lean `v4.9.0` exited `rc=0` (`sorryAx`, `exfalso` smuggling, `native_decide` / `Lean.ofReduceBool`, and theorem-signature mutation `mathd_algebra_338__B`).
-- **In-Browser RFC 6962 Proof Verifier:** Every receipt card includes a **Verify RFC 6962 Merkle Proof** button powered by WebCrypto SHA-256 (`0x00` leaf / `0x01` node domain separation).
-- **Runtime:** Unmodified copy of `cognizant-ai-labs/agentic-web/skills/agentify-website/runtime/`.
+- **In-Browser RFC 6962 Proof Verifier & Tamper Lab:** Supports **Verify All 14 Receipts (RFC 6962)** batch verification in the provenance strip, per-receipt **Verify RFC 6962 Merkle Proof** (WebCrypto SHA-256 `0x00` leaf / `0x01` node domain separation), a non-mutating **Simulate 1-Byte Tamper** rejection demo, **Download Receipt JSON**, and **Test Excerpt in Static Gate**.
+- **Runtime:** Unmodified copy of `cognizant-ai-labs/agentic-web/skills/agentify-website/runtime/` synced to upstream commit `a54a1e4` (PR #293 fail-closed consent answers, PR #298/#299 Otari `api.otari.ai` + EU sign-in, PR #256 paused `DeadlineClock` during visitor dialogs, PR #175 `peer_policy` check on saved links).
 - **Cross-Site Read Bridge:** `bridge/bridge-actions.js` exposes the 3 read-only public tools with `callerOrigins: ["*"]` and zero DOM/user-state access.
 
 ## Cross-Site Integration (`check_partner.mjs` verified)

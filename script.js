@@ -345,6 +345,31 @@ class ProofGateExplorerPage {
       });
     }
 
+    const batchVerifyBtn = document.querySelector("#btn-verify-all-merkle");
+    if (batchVerifyBtn) {
+      batchVerifyBtn.addEventListener("click", async () => {
+        const statusEl = document.querySelector("#batch-merkle-status");
+        if (statusEl) {
+          statusEl.textContent = "Verifying all receipts in browser…";
+          statusEl.style.color = "";
+        }
+        try {
+          const res = await this.verifyAllReceiptsMerkleProofs();
+          if (statusEl) {
+            statusEl.textContent = res.ok
+              ? `Verified ${res.verified_count}/${res.total} receipts against RFC 6962 root ${res.merkle_root.slice(0, 12)}… (${res.duration_ms} ms)`
+              : `Failed ${res.failed_ids.length}/${res.total}: ${res.failed_ids.join(", ")}`;
+            statusEl.style.color = res.ok ? "#166534" : "#991b1b";
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.textContent = `Could not verify: ${err.message || err}`;
+            statusEl.style.color = "#991b1b";
+          }
+        }
+      });
+    }
+
     this.renderQueue();
   }
 
@@ -508,8 +533,18 @@ class ProofGateExplorerPage {
     verifyBtn.type = "button";
     verifyBtn.className = "btn-secondary btn-sm";
     verifyBtn.textContent = "Verify RFC 6962 Merkle Proof";
+    const tamperBtn = document.createElement("button");
+    tamperBtn.type = "button";
+    tamperBtn.className = "btn-secondary btn-sm";
+    tamperBtn.setAttribute("data-action", "simulate-tamper");
+    tamperBtn.textContent = "Simulate 1-Byte Tamper";
+    const downloadBtn = document.createElement("button");
+    downloadBtn.type = "button";
+    downloadBtn.className = "btn-secondary btn-sm";
+    downloadBtn.setAttribute("data-action", "download-receipt");
+    downloadBtn.textContent = "Download Receipt JSON";
     const verifyStatus = document.createElement("span");
-    verifyStatus.className = "muted";
+    verifyStatus.className = "muted merkle-verify-status";
     verifyStatus.setAttribute("role", "status");
     verifyBtn.addEventListener("click", async () => {
       try {
@@ -523,7 +558,48 @@ class ProofGateExplorerPage {
         verifyStatus.style.color = "#991b1b";
       }
     });
-    actions.append(link, verifyBtn, verifyStatus);
+    tamperBtn.addEventListener("click", async () => {
+      try {
+        const res = await this.simulateTamperMerkleProof(r, this.data.merkle_root);
+        verifyStatus.textContent = res.tamper_detected
+          ? `Tamper detected (1-byte edit to ${res.mutated_field}): computed root ${res.computed_root.slice(0, 12)}… != committed ${res.expected_root.slice(0, 12)}…`
+          : `Unexpected match: root ${res.computed_root.slice(0, 12)}…`;
+        verifyStatus.style.color = res.tamper_detected ? "#991b1b" : "#92400e";
+      } catch (err) {
+        verifyStatus.textContent = `Could not simulate tamper: ${err.message || err}`;
+        verifyStatus.style.color = "#991b1b";
+      }
+    });
+    downloadBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(r, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${r.receipt_id}.proofgate-receipt.json`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    actions.append(link, verifyBtn, tamperBtn, downloadBtn);
+    if (r.lean_preview) {
+      const sendBtn = document.createElement("button");
+      sendBtn.type = "button";
+      sendBtn.className = "btn-secondary btn-sm";
+      sendBtn.setAttribute("data-action", "send-to-static-gate");
+      sendBtn.textContent = "Test Excerpt in Static Gate";
+      sendBtn.addEventListener("click", () => {
+        const targetInput = document.querySelector("#lean-target-name");
+        const snippetInput = document.querySelector("#lean-snippet-input");
+        const targetName = `${r.receipt_id}.lean`;
+        if (targetInput) targetInput.value = targetName;
+        if (snippetInput) snippetInput.value = r.lean_preview;
+        this.verifySnippet({ code: r.lean_preview, target_name: targetName });
+        document.querySelector("#static-gate")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      actions.append(sendBtn);
+    }
+    actions.append(verifyStatus);
 
     el.append(head, summary, dl, actions);
 
@@ -657,6 +733,61 @@ class ProofGateExplorerPage {
     return {
       ok: computedRoot === expectedRoot,
       computed_root: computedRoot,
+      expected_root: expectedRoot,
+    };
+  }
+
+  async verifyAllReceiptsMerkleProofs() {
+    await this.ensureData();
+    if (!this.data || !Array.isArray(this.data.receipts)) {
+      return {
+        ok: false,
+        total: 0,
+        verified_count: 0,
+        failed_ids: [],
+        merkle_root: "",
+        duration_ms: 0,
+      };
+    }
+    const start = (typeof performance !== "undefined" && typeof performance.now === "function")
+      ? performance.now()
+      : Date.now();
+    const expectedRoot = this.data.merkle_root;
+    const failedIds = [];
+    let verifiedCount = 0;
+    for (const r of this.data.receipts) {
+      const res = await this.verifyReceiptMerkleProof(r, expectedRoot);
+      if (res.ok) {
+        verifiedCount += 1;
+      } else {
+        failedIds.push(r.receipt_id);
+      }
+    }
+    const end = (typeof performance !== "undefined" && typeof performance.now === "function")
+      ? performance.now()
+      : Date.now();
+    return {
+      ok: failedIds.length === 0 && verifiedCount === this.data.receipts.length,
+      total: this.data.receipts.length,
+      verified_count: verifiedCount,
+      failed_ids: failedIds,
+      merkle_root: expectedRoot,
+      duration_ms: Math.round((end - start) * 10) / 10,
+    };
+  }
+
+  async simulateTamperMerkleProof(receipt, expectedRoot) {
+    const mutatedField = "summary";
+    const tampered = {
+      ...receipt,
+      summary: `${receipt && receipt.summary ? receipt.summary : ""} [1-byte-tamper]`,
+    };
+    const res = await this.verifyReceiptMerkleProof(tampered, expectedRoot);
+    return {
+      ok: res.ok,
+      tamper_detected: !res.ok,
+      mutated_field: mutatedField,
+      computed_root: res.computed_root,
       expected_root: expectedRoot,
     };
   }
