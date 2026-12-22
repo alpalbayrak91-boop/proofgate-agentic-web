@@ -35,6 +35,106 @@ export async function sha256HexAsync(text) {
   return fnvDigestHex(text);
 }
 
+function hexToBytes(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function bytesToHex(bytes) {
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function isHex64(value) {
+  return typeof value === "string" && /^[0-9a-f]{64}$/i.test(value);
+}
+
+// Verify a downloaded or pasted ProofGate receipt JSON (JCS leaf hash + RFC 6962 proof)
+// entirely in WebCrypto SHA-256 (DOM-free; works in browsers and Node 22+).
+export async function verifyReceiptJsonBundle(rawJsonText, expectedRoot = "") {
+  if (!globalThis.crypto || !globalThis.crypto.subtle) {
+    return { ok: false, reason: "WebCrypto SHA-256 is unavailable in this runtime." };
+  }
+  let receipt;
+  try {
+    receipt = JSON.parse(String(rawJsonText || ""));
+  } catch (err) {
+    return { ok: false, reason: `Invalid JSON: ${err && err.message ? err.message : err}` };
+  }
+  if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) {
+    return { ok: false, reason: "Receipt JSON must be a single JSON object." };
+  }
+  if (!isHex64(receipt.merkle_leaf_hash)) {
+    return { ok: false, reason: "Missing or invalid merkle_leaf_hash (expected 64 lowercase hex chars)." };
+  }
+  if (!isHex64(receipt.merkle_root)) {
+    return { ok: false, reason: "Missing or invalid merkle_root (expected 64 lowercase hex chars)." };
+  }
+  if (!Array.isArray(receipt.merkle_proof)) {
+    return { ok: false, reason: "Missing or invalid merkle_proof array." };
+  }
+  if (expectedRoot && !isHex64(expectedRoot)) {
+    return { ok: false, reason: "Invalid expectedRoot (expected 64 hex chars)." };
+  }
+  for (let i = 0; i < receipt.merkle_proof.length; i += 1) {
+    const step = receipt.merkle_proof[i];
+    if (!step || (step.position !== "left" && step.position !== "right") || !isHex64(step.hash)) {
+      return { ok: false, reason: `Invalid merkle_proof step at index ${i}.` };
+    }
+  }
+
+  const leafObj = { ...receipt };
+  delete leafObj.merkle_leaf_index;
+  delete leafObj.merkle_leaf_hash;
+  delete leafObj.merkle_proof;
+  delete leafObj.merkle_root;
+
+  const enc = new TextEncoder().encode(canonicalJson(leafObj));
+  const leafBuf = new Uint8Array(1 + enc.length);
+  leafBuf[0] = 0x00;
+  leafBuf.set(enc, 1);
+  let cur = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", leafBuf));
+  const computedLeafHash = bytesToHex(cur);
+  const expectedLeafHash = receipt.merkle_leaf_hash.toLowerCase();
+  const leafHashOk = computedLeafHash === expectedLeafHash;
+
+  for (const step of receipt.merkle_proof) {
+    const sib = hexToBytes(step.hash.toLowerCase());
+    const node = new Uint8Array(1 + cur.length + sib.length);
+    node[0] = 0x01;
+    if (step.position === "right") {
+      node.set(cur, 1);
+      node.set(sib, 1 + cur.length);
+    } else {
+      node.set(sib, 1);
+      node.set(cur, 1 + sib.length);
+    }
+    cur = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", node));
+  }
+
+  const computedRoot = bytesToHex(cur);
+  const receiptRoot = receipt.merkle_root.toLowerCase();
+  const targetRoot = expectedRoot ? expectedRoot.toLowerCase() : receiptRoot;
+  const merkleRootOk = computedRoot === receiptRoot && computedRoot === targetRoot;
+
+  return {
+    ok: leafHashOk && merkleRootOk,
+    receipt_id: typeof receipt.receipt_id === "string" ? receipt.receipt_id : "(unknown)",
+    verdict: typeof receipt.verdict === "string" ? receipt.verdict : "(unknown)",
+    axiom_source: typeof receipt.axiom_source === "string" ? receipt.axiom_source : "",
+    axioms: Array.isArray(receipt.axioms) ? receipt.axioms : [],
+    sorry_status: typeof receipt.sorry_status === "string" ? receipt.sorry_status : "",
+    leaf_hash_ok: leafHashOk,
+    merkle_root_ok: merkleRootOk,
+    computed_leaf_hash: computedLeafHash,
+    expected_leaf_hash: expectedLeafHash,
+    computed_root: computedRoot,
+    expected_root: targetRoot,
+  };
+}
+
 // Strip Lean 4 line comments (-- ...) and nested block comments (/- ... -/).
 export function stripLeanComments(source) {
   const src = String(source || "");

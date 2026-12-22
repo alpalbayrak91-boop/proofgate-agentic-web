@@ -402,6 +402,45 @@ code, .mono, pre {
   word-break: break-word;
 }
 
+.external-verifier {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 10px 14px;
+}
+
+.external-verifier summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--fg);
+}
+
+.external-verifier-body {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.external-verifier-body input[type="file"] {
+  font-size: 0.84rem;
+  max-width: 100%;
+}
+
+#receipt-json-input {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #ffffff;
+  color: var(--fg);
+  resize: vertical;
+}
+
 .queue-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

@@ -173,6 +173,9 @@ def main() -> int:
         ("PG-F06", "formal/ProofGateSpecDiffRewardHackV3Soundness.lean", "Spec-Diff Reward-Hacking Gate v3 Soundness"),
         ("PG-F07", "formal/ProofGateLeanV3HardenedSoundness.lean", "LeanGate v3.0.0 Hardened Soundness"),
         ("PG-F08", "formal/ProofGateUniversalFormalReplayGateSoundness.lean", "Universal Formal Replay Gate Soundness"),
+        ("PG-F09", "formal/ProofGatePG44MultiKernelSoundness.lean", "4-Kernel 3-Runtime NDJSON Replay Gate Soundness (PR #141)"),
+        ("PG-F10", "formal/ProofGateRsePinCircularitySoundness.lean", "Pre-Edit Invariant Pinning & Non-Circular Mutation Gate Soundness (PR #142)"),
+        ("PG-F11", "formal/ProofGateExprDagMetaAuditorV13Soundness.lean", "Lean 4.36.0 Expr DAG Meta-Auditor v1.3 Soundness (PR #144)"),
     ]
 
     receipts: list[dict[str, Any]] = []

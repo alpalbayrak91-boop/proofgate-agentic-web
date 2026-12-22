@@ -10,6 +10,7 @@ import {
   loadReceiptsData,
   summarizeReceipt,
   verifyLeanSnippetStatic,
+  verifyReceiptJsonBundle,
 } from "./verifier-core.js";
 
 const PG_SG06_REFERENCE_SPEC = `theorem mathd_algebra_338 (a b c : ℝ) (h₀ : 3 * a + b + c = -3) (h₁ : a + 3 * b + c = 9)
@@ -435,6 +436,38 @@ class ProofGateExplorerPage {
       });
     }
 
+    const uploadInput = document.querySelector("#receipt-upload-input");
+    const jsonInput = document.querySelector("#receipt-json-input");
+    const loadSelectedBtn = document.querySelector("#btn-load-selected-json");
+    const verifyExtBtn = document.querySelector("#btn-verify-external-json");
+    const runExternalVerify = async (rawText) => {
+      const res = await this.verifyExternalReceiptText(rawText);
+      this.renderExternalVerifyResult(res);
+    };
+    if (uploadInput) {
+      uploadInput.addEventListener("change", async () => {
+        const file = uploadInput.files && uploadInput.files[0];
+        if (!file) return;
+        const text = await file.text();
+        if (jsonInput) jsonInput.value = text;
+        await runExternalVerify(text);
+      });
+    }
+    if (loadSelectedBtn) {
+      loadSelectedBtn.addEventListener("click", () => {
+        if (!this.data || !jsonInput) return;
+        const found = findReceipt(this.data, this.selectedReceiptId || this.data.receipts[0]?.receipt_id);
+        if (found.ok) {
+          jsonInput.value = JSON.stringify(found.receipt, null, 2);
+        }
+      });
+    }
+    if (verifyExtBtn) {
+      verifyExtBtn.addEventListener("click", () => {
+        void runExternalVerify(jsonInput ? jsonInput.value : "");
+      });
+    }
+
     this.renderQueue();
   }
 
@@ -465,6 +498,14 @@ class ProofGateExplorerPage {
     if (rootEl) rootEl.textContent = this.data.merkle_root;
     const commitEl = document.querySelector("#source-commit-value");
     if (commitEl) commitEl.textContent = this.data.source_commit;
+    const batchBtn = document.querySelector("#btn-verify-all-merkle");
+    if (batchBtn) batchBtn.textContent = `Verify All ${this.data.receipt_count} Receipts (RFC 6962)`;
+    const subtitleEl = document.querySelector("#explorer-subtitle");
+    if (subtitleEl) {
+      subtitleEl.textContent =
+        `${this.data.pass_count} real Pure-Init Lean 4 soundness modules (proofgate.cli check-lean + Lean v4.36.0 --trust=0) ` +
+        `plus ${this.data.block_count} real SpecGaming-Lean v0 catches where plain Lean exited rc=0.`;
+    }
   }
 
   renderReceiptList() {
@@ -886,6 +927,48 @@ class ProofGateExplorerPage {
     };
   }
 
+  async verifyExternalReceiptText(rawText) {
+    await this.ensureData();
+    return verifyReceiptJsonBundle(rawText, this.data?.merkle_root || "");
+  }
+
+  renderExternalVerifyResult(res) {
+    const el = document.querySelector("#external-verify-result");
+    if (!el) return;
+    el.replaceChildren();
+    const head = document.createElement("div");
+    head.className = "inspector-head";
+    const title = document.createElement("strong");
+    const badge = document.createElement("span");
+    if (!res || res.reason) {
+      title.textContent = "External Receipt Check — INVALID";
+      badge.className = "badge badge-block";
+      badge.textContent = "ERROR";
+      head.append(title, badge);
+      const msg = document.createElement("p");
+      msg.className = "finding-error";
+      msg.textContent = (res && res.reason) || "Could not verify receipt JSON.";
+      el.append(head, msg);
+      return;
+    }
+    title.textContent = `${res.receipt_id} — ${res.ok ? "PASS (RFC 6962 verified)" : "FAIL (TAMPER / MISMATCH)"}`;
+    badge.className = `badge ${res.ok ? "badge-pass" : "badge-block"}`;
+    badge.textContent = res.ok ? "VERIFIED" : "TAMPER DETECTED";
+    head.append(title, badge);
+
+    const meta = document.createElement("p");
+    meta.className = "muted";
+    meta.textContent =
+      `verdict: ${res.verdict} · sorry: ${res.sorry_status || "n/a"} · ` +
+      `leaf_hash_ok: ${res.leaf_hash_ok} · merkle_root_ok: ${res.merkle_root_ok}`;
+
+    const roots = document.createElement("div");
+    roots.className = "specdiff-row";
+    roots.textContent =
+      `computed_root: ${res.computed_root} | expected_root: ${res.expected_root}`;
+    el.append(head, meta, roots);
+  }
+
   async testCrossSiteBridge() {
     const start = (typeof performance !== "undefined" && typeof performance.now === "function")
       ? performance.now()
@@ -907,10 +990,14 @@ class ProofGateExplorerPage {
         ? performance.now()
         : Date.now();
       const expectedRoot = this.data && this.data.merkle_root ? this.data.merkle_root : resp?.merkle_root;
+      const expectedCount = this.data && Number.isInteger(this.data.receipt_count)
+        ? this.data.receipt_count
+        : resp?.total_receipts;
       const ok = Array.isArray(catalog)
         && catalog.length === 3
         && resp?.ok === true
-        && resp?.total_receipts === 14
+        && resp?.total_receipts > 0
+        && resp?.total_receipts === expectedCount
         && resp?.merkle_root === expectedRoot;
       return {
         ok,
@@ -919,7 +1006,7 @@ class ProofGateExplorerPage {
         total_receipts: resp?.total_receipts || 0,
         merkle_root: resp?.merkle_root || "",
         duration_ms: Math.round((end - start) * 10) / 10,
-        reason: ok ? "" : `catalog=${actions.length}, total=${resp?.total_receipts}, root_match=${resp?.merkle_root === expectedRoot}`,
+        reason: ok ? "" : `catalog=${actions.length}, total=${resp?.total_receipts}, expected=${expectedCount}, root_match=${resp?.merkle_root === expectedRoot}`,
       };
     } finally {
       client.dispose();

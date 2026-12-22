@@ -50,7 +50,7 @@
           </div>
         </div>
         <div class="provenance-actions">
-          <button id="btn-verify-all-merkle" type="button" class="btn-secondary btn-sm">Verify All 14 Receipts (RFC 6962)</button>
+          <button id="btn-verify-all-merkle" type="button" class="btn-secondary btn-sm">Verify All Receipts (RFC 6962)</button>
           <span id="batch-merkle-status" class="muted merkle-verify-status" role="status"></span>
           <button id="btn-test-bridge" type="button" class="btn-secondary btn-sm">Test Cross-Site Bridge</button>
           <span id="bridge-test-status" class="muted merkle-verify-status" role="status"></span>
@@ -61,9 +61,10 @@
         <div class="panel-header">
           <div>
             <h2 id="explorer-heading">Verified Lean 4 Receipt Explorer</h2>
-            <p class="muted">
-              8 real Pure-Init Lean 4 soundness modules audited by <code>proofgate.cli check-lean</code> plus 6 real
-              <code>SpecGaming-Lean v0</code> catches where plain Lean exited <code>rc=0</code>.
+            <p id="explorer-subtitle" class="muted">
+              Real Pure-Init Lean 4 soundness modules audited by <code>proofgate.cli check-lean</code> + Lean
+              <code>v4.36.0 --trust=0</code> plus 6 real <code>SpecGaming-Lean v0</code> catches where plain Lean
+              exited <code>rc=0</code>.
             </p>
           </div>
           <div class="filters">
@@ -97,6 +98,20 @@
           <div id="receipt-list" class="receipt-list" aria-label="Receipt catalog"></div>
           <article id="receipt-inspector" class="receipt-inspector" aria-live="polite"></article>
         </div>
+        <details id="external-receipt-verifier" class="external-verifier">
+          <summary>Verify Downloaded / External Receipt JSON (Offline WebCrypto RFC 6962)</summary>
+          <div class="external-verifier-body">
+            <label class="field-label" for="receipt-upload-input">Upload a <code>.proofgate-receipt.json</code> file</label>
+            <input id="receipt-upload-input" type="file" accept=".json,application/json">
+            <label class="field-label" for="receipt-json-input">Or paste receipt JSON</label>
+            <textarea id="receipt-json-input" rows="5" spellcheck="false" placeholder="Paste any downloaded ProofGate receipt JSON (including merkle_proof) to verify its JCS leaf hash and RFC 6962 root locally in WebCrypto…"></textarea>
+            <div class="sample-btns">
+              <button id="btn-load-selected-json" type="button" class="btn-secondary btn-sm">Load Selected Receipt</button>
+              <button id="btn-verify-external-json" type="button" class="btn-primary btn-sm">Verify Receipt JSON</button>
+            </div>
+            <div id="external-verify-result" class="static-result" role="status" aria-live="polite"></div>
+          </div>
+        </details>
       </section>
 
       <section id="benchmark" class="panel" aria-labelledby="benchmark-heading">

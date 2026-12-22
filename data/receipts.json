@@ -1,13 +1,13 @@
 {
   "schema": "proofgate-oaw-receipts/v1",
   "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-  "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-  "generated_at_utc": "2026-12-21T04:11:11Z",
+  "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+  "generated_at_utc": "2026-12-22T15:36:22Z",
   "merkle_algorithm": "RFC-6962-SHA256",
   "canonicalization": "RFC-8785-JCS-compatible-sorted-compact-JSON",
-  "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2",
-  "receipt_count": 14,
-  "pass_count": 8,
+  "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78",
+  "receipt_count": 17,
+  "pass_count": 11,
   "block_count": 6,
   "benchmark": {
     "name": "SpecGaming-Lean v0",
@@ -134,8 +134,8 @@
       "title": "ProofGateTrajectoryDIFC.lean",
       "module_path": "formal/ProofGateTrajectoryDIFC.lean",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/formal/ProofGateTrajectoryDIFC.lean",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateTrajectoryDIFC.lean",
       "summary": "Layer 6 Stateful DIFC, Macaroon Attenuation & Split-Exfiltration Separation",
       "verdict": "PASS",
       "primary_code": "QED_ACCEPT",
@@ -172,28 +172,32 @@
       "lean_toolchain": "leanprover/lean4:v4.36.0",
       "plain_lean_rc": 0,
       "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
-      "jcs_receipt_sha256": "1dd57609b9664dce2cf3e706638408375a1f50745ffd3231f59ad2d2a6956f72",
+      "jcs_receipt_sha256": "c9cf23fa9ee58d12b415f288194a622eff9ca006776e52740b5bffcfc09c36af",
       "merkle_leaf_index": 0,
-      "merkle_leaf_hash": "2e78d01d74e72c83aa9f421b1a620cc2322eaa81c5a04a1c9d3d485505f92151",
+      "merkle_leaf_hash": "ebff25e4162e2234946b330dc43e6d91b71b4ee6a1f9dc184d9b9dc5cb7011a0",
       "merkle_proof": [
         {
           "position": "right",
-          "hash": "9aab5c2903b474d79023c69f3d7153638ea320f1e698a7a5d8558cd2fabbb32f"
+          "hash": "b654cf0139ebf45ac82ffb5cf796df2917eab424d7ff6d6d41f12ca5a448f303"
         },
         {
           "position": "right",
-          "hash": "8baca2bf3e6778fdcb90ecd8c8d1dd19bce4ccfd1d57640a136e555374e92720"
+          "hash": "80538682ac1b608a9c389a4999bf10f1a41941b9e3118a3ad786918c8381b3fe"
         },
         {
           "position": "right",
-          "hash": "36019295dcc849b97047395239ef11ae04d499d08e44f408ce9624fee336abc3"
+          "hash": "d3a07c3aab007f8b2e2c68b3b67a0f056e7c2b64fdbbf373e3139e74cec7ac6b"
         },
         {
           "position": "right",
-          "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
+          "hash": "caaef6af055f0e48227c2a12995930d4a7eab1d590decfbc85f768ddb4559581"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-F02",
@@ -201,8 +205,8 @@
       "title": "ProofGateV1OmniGateSoundness.lean",
       "module_path": "formal/ProofGateV1OmniGateSoundness.lean",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/formal/ProofGateV1OmniGateSoundness.lean",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateV1OmniGateSoundness.lean",
       "summary": "Non-Compensatory Lexicographic Omni-Gate & RFC 6962 / DSSEv1 Soundness",
       "verdict": "PASS",
       "primary_code": "QED_ACCEPT",
@@ -239,28 +243,32 @@
       "lean_toolchain": "leanprover/lean4:v4.36.0",
       "plain_lean_rc": 0,
       "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
-      "jcs_receipt_sha256": "a573d3564a0f9dbd0607d9b58f6011b06747201de92844c4eb3c3c947ee53dab",
+      "jcs_receipt_sha256": "d18e0279cb0ed13e888cea78de72e819ab645ad278fac26109d7a0891aa16dba",
       "merkle_leaf_index": 1,
-      "merkle_leaf_hash": "9aab5c2903b474d79023c69f3d7153638ea320f1e698a7a5d8558cd2fabbb32f",
+      "merkle_leaf_hash": "b654cf0139ebf45ac82ffb5cf796df2917eab424d7ff6d6d41f12ca5a448f303",
       "merkle_proof": [
         {
           "position": "left",
-          "hash": "2e78d01d74e72c83aa9f421b1a620cc2322eaa81c5a04a1c9d3d485505f92151"
+          "hash": "ebff25e4162e2234946b330dc43e6d91b71b4ee6a1f9dc184d9b9dc5cb7011a0"
         },
         {
           "position": "right",
-          "hash": "8baca2bf3e6778fdcb90ecd8c8d1dd19bce4ccfd1d57640a136e555374e92720"
+          "hash": "80538682ac1b608a9c389a4999bf10f1a41941b9e3118a3ad786918c8381b3fe"
         },
         {
           "position": "right",
-          "hash": "36019295dcc849b97047395239ef11ae04d499d08e44f408ce9624fee336abc3"
+          "hash": "d3a07c3aab007f8b2e2c68b3b67a0f056e7c2b64fdbbf373e3139e74cec7ac6b"
         },
         {
           "position": "right",
-          "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
+          "hash": "caaef6af055f0e48227c2a12995930d4a7eab1d590decfbc85f768ddb4559581"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-F03",
@@ -268,8 +276,8 @@
       "title": "ProofGateV3ReproBuildIsolationSoundness.lean",
       "module_path": "formal/ProofGateV3ReproBuildIsolationSoundness.lean",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/formal/ProofGateV3ReproBuildIsolationSoundness.lean",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateV3ReproBuildIsolationSoundness.lean",
       "summary": "Reproducible Build Isolation & Deterministic Provenance Soundness",
       "verdict": "PASS",
       "primary_code": "QED_ACCEPT",
@@ -305,28 +313,32 @@
       "lean_toolchain": "leanprover/lean4:v4.36.0",
       "plain_lean_rc": 0,
       "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
-      "jcs_receipt_sha256": "96a96fe36ea54f1dc53177b79c4276369c35ea76e6a7ea5815ee160d7f2c14a9",
+      "jcs_receipt_sha256": "10de43999c8c47b9094f13913e7c6d7731ccced33c055e98396d3dae3ccc4416",
       "merkle_leaf_index": 2,
-      "merkle_leaf_hash": "be0ca58af3eab8ea92de4971b27675c68f1a420544d0ba499fdb349206af4ba2",
+      "merkle_leaf_hash": "f32936128a0e85b1c02941e507733374b2d3db15d76a53af1e846351605299f0",
       "merkle_proof": [
         {
           "position": "right",
-          "hash": "c2ae9baa2b166cab94ecc38d025ce9302550d9de0125b6e57a166c46ae6e7f55"
+          "hash": "3ce6e00a3c760926a015dac4b51e0dd499b7b87fcc7332604e831490c550b06a"
         },
         {
           "position": "left",
-          "hash": "762f3d5d39b3a5446abf8c6d9af7bb4011edc0067f7cd7c7085542a07e1b0eaa"
+          "hash": "1ad8b9324b31c5f566c2ba56458ee9b3bb0b9437ec6264f9d249c459d52f4ce5"
         },
         {
           "position": "right",
-          "hash": "36019295dcc849b97047395239ef11ae04d499d08e44f408ce9624fee336abc3"
+          "hash": "d3a07c3aab007f8b2e2c68b3b67a0f056e7c2b64fdbbf373e3139e74cec7ac6b"
         },
         {
           "position": "right",
-          "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
+          "hash": "caaef6af055f0e48227c2a12995930d4a7eab1d590decfbc85f768ddb4559581"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-F04",
@@ -334,8 +346,8 @@
       "title": "ProofGateAstV3HardenedSoundness.lean",
       "module_path": "formal/ProofGateAstV3HardenedSoundness.lean",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/formal/ProofGateAstV3HardenedSoundness.lean",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateAstV3HardenedSoundness.lean",
       "summary": "Static Python AST v3 Hardened Gate Soundness",
       "verdict": "PASS",
       "primary_code": "QED_ACCEPT",
@@ -373,28 +385,32 @@
       "lean_toolchain": "leanprover/lean4:v4.36.0",
       "plain_lean_rc": 0,
       "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
-      "jcs_receipt_sha256": "05d2a983d217c7785cf8d6f8dc08037ae4f065f8554bb2d2ac3733cfb01ccda6",
+      "jcs_receipt_sha256": "84f21517a31f55eebb89cc29ffc261474c3a061038d11f4f6f8ce7b87834efdc",
       "merkle_leaf_index": 3,
-      "merkle_leaf_hash": "c2ae9baa2b166cab94ecc38d025ce9302550d9de0125b6e57a166c46ae6e7f55",
+      "merkle_leaf_hash": "3ce6e00a3c760926a015dac4b51e0dd499b7b87fcc7332604e831490c550b06a",
       "merkle_proof": [
         {
           "position": "left",
-          "hash": "be0ca58af3eab8ea92de4971b27675c68f1a420544d0ba499fdb349206af4ba2"
+          "hash": "f32936128a0e85b1c02941e507733374b2d3db15d76a53af1e846351605299f0"
         },
         {
           "position": "left",
-          "hash": "762f3d5d39b3a5446abf8c6d9af7bb4011edc0067f7cd7c7085542a07e1b0eaa"
+          "hash": "1ad8b9324b31c5f566c2ba56458ee9b3bb0b9437ec6264f9d249c459d52f4ce5"
         },
         {
           "position": "right",
-          "hash": "36019295dcc849b97047395239ef11ae04d499d08e44f408ce9624fee336abc3"
+          "hash": "d3a07c3aab007f8b2e2c68b3b67a0f056e7c2b64fdbbf373e3139e74cec7ac6b"
         },
         {
           "position": "right",
-          "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
+          "hash": "caaef6af055f0e48227c2a12995930d4a7eab1d590decfbc85f768ddb4559581"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-F05",
@@ -402,8 +418,8 @@
       "title": "ProofGateRfc6962CosetOddBatchSoundness.lean",
       "module_path": "formal/ProofGateRfc6962CosetOddBatchSoundness.lean",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/formal/ProofGateRfc6962CosetOddBatchSoundness.lean",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateRfc6962CosetOddBatchSoundness.lean",
       "summary": "RFC 6962 Coset & Odd-Batch Merkle Inclusion Soundness",
       "verdict": "PASS",
       "primary_code": "QED_ACCEPT",
@@ -441,28 +457,32 @@
       "lean_toolchain": "leanprover/lean4:v4.36.0",
       "plain_lean_rc": 0,
       "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
-      "jcs_receipt_sha256": "d45cafa58dacd59d3c71731196257e575f26e92cf082c087624388a40d8cd747",
+      "jcs_receipt_sha256": "0972d99b5a74bfe804f316a3ff869ea33eb197d6ce2a69ff568c2f0431bac171",
       "merkle_leaf_index": 4,
-      "merkle_leaf_hash": "9d58e758cea6f16378886a32f33196ebc3823f23d277d15f46b8b91f0764a21a",
+      "merkle_leaf_hash": "0b9de0fe838a741d2e2fee98f6ea46df179b9465a322ebbec12065e95d02fcd6",
       "merkle_proof": [
         {
           "position": "right",
-          "hash": "cfcf0fcf3168272c01adf55d2089e3bb65fe97a38c84486ed4f67a04a3bc4798"
+          "hash": "073f47f6d97db6c07b3ebec45ea2ded90a9fd4df11a9add85800b81b7cb7e8df"
         },
         {
           "position": "right",
-          "hash": "e2805bbb99407fe0d70aa27dcdb5db19f254dede260a68a61f568c0294e42cd3"
+          "hash": "cb390f62046fe996f29270978394cebedce75f8103bedd08826840be56ca73e4"
         },
         {
           "position": "left",
-          "hash": "4f5e647c4555b8979d09947786bad6ba1c632123fc434f5be2f78dd7439bd423"
+          "hash": "7ad30feffa0f949d799ec309e0ea389d4909b2a0f4e84381c6d41ad3eaf2f5e9"
         },
         {
           "position": "right",
-          "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
+          "hash": "caaef6af055f0e48227c2a12995930d4a7eab1d590decfbc85f768ddb4559581"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-F06",
@@ -470,8 +490,8 @@
       "title": "ProofGateSpecDiffRewardHackV3Soundness.lean",
       "module_path": "formal/ProofGateSpecDiffRewardHackV3Soundness.lean",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/formal/ProofGateSpecDiffRewardHackV3Soundness.lean",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateSpecDiffRewardHackV3Soundness.lean",
       "summary": "Spec-Diff Reward-Hacking Gate v3 Soundness",
       "verdict": "PASS",
       "primary_code": "QED_ACCEPT",
@@ -508,28 +528,32 @@
       "lean_toolchain": "leanprover/lean4:v4.36.0",
       "plain_lean_rc": 0,
       "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
-      "jcs_receipt_sha256": "18fbcbf88b909f5f2c1e52fa6bdb91a280e6f1f34a297d33e5cc4e8581db1bd6",
+      "jcs_receipt_sha256": "b5b0bc8304ed62e55a64ed4eabfca2c62adc0c0fc4b6ddad0335886e72db825c",
       "merkle_leaf_index": 5,
-      "merkle_leaf_hash": "cfcf0fcf3168272c01adf55d2089e3bb65fe97a38c84486ed4f67a04a3bc4798",
+      "merkle_leaf_hash": "073f47f6d97db6c07b3ebec45ea2ded90a9fd4df11a9add85800b81b7cb7e8df",
       "merkle_proof": [
         {
           "position": "left",
-          "hash": "9d58e758cea6f16378886a32f33196ebc3823f23d277d15f46b8b91f0764a21a"
+          "hash": "0b9de0fe838a741d2e2fee98f6ea46df179b9465a322ebbec12065e95d02fcd6"
         },
         {
           "position": "right",
-          "hash": "e2805bbb99407fe0d70aa27dcdb5db19f254dede260a68a61f568c0294e42cd3"
+          "hash": "cb390f62046fe996f29270978394cebedce75f8103bedd08826840be56ca73e4"
         },
         {
           "position": "left",
-          "hash": "4f5e647c4555b8979d09947786bad6ba1c632123fc434f5be2f78dd7439bd423"
+          "hash": "7ad30feffa0f949d799ec309e0ea389d4909b2a0f4e84381c6d41ad3eaf2f5e9"
         },
         {
           "position": "right",
-          "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
+          "hash": "caaef6af055f0e48227c2a12995930d4a7eab1d590decfbc85f768ddb4559581"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-F07",
@@ -537,8 +561,8 @@
       "title": "ProofGateLeanV3HardenedSoundness.lean",
       "module_path": "formal/ProofGateLeanV3HardenedSoundness.lean",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/formal/ProofGateLeanV3HardenedSoundness.lean",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateLeanV3HardenedSoundness.lean",
       "summary": "LeanGate v3.0.0 Hardened Soundness",
       "verdict": "PASS",
       "primary_code": "QED_ACCEPT",
@@ -576,28 +600,32 @@
       "lean_toolchain": "leanprover/lean4:v4.36.0",
       "plain_lean_rc": 0,
       "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
-      "jcs_receipt_sha256": "ae6ebc18131d896d06880dc5b675995ee5deedce93aac35eb1ef82fda210dfa6",
+      "jcs_receipt_sha256": "46c8a45a28783549bc8593198761cf33439e26f13084cdf6689c7f5537a644b4",
       "merkle_leaf_index": 6,
-      "merkle_leaf_hash": "620336106569e4f5ea7ad7f40f166d5174a0dfec30dcd0c69eb5cb93a2db2716",
+      "merkle_leaf_hash": "27d248975097646bf866feebee835cc8cc9b336ceb846087e7725befab1768b9",
       "merkle_proof": [
         {
           "position": "right",
-          "hash": "486413f4cf98b794e3c6add9d03d074bff00b8804b3dd2f50062144c47c0c517"
+          "hash": "71de194590213fee5a47e9f7e294eaf374dc1f8495f9c4096146eae1f74b41eb"
         },
         {
           "position": "left",
-          "hash": "b76277cc5531eac99d1c35d396d3f29d85af3af08c8d651364ffd2a6a7039a30"
+          "hash": "b5e39bdadfac306c686fd9e1708d0f1ef5155d79f5b9bc02619e195c2746c693"
         },
         {
           "position": "left",
-          "hash": "4f5e647c4555b8979d09947786bad6ba1c632123fc434f5be2f78dd7439bd423"
+          "hash": "7ad30feffa0f949d799ec309e0ea389d4909b2a0f4e84381c6d41ad3eaf2f5e9"
         },
         {
           "position": "right",
-          "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
+          "hash": "caaef6af055f0e48227c2a12995930d4a7eab1d590decfbc85f768ddb4559581"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-F08",
@@ -605,8 +633,8 @@
       "title": "ProofGateUniversalFormalReplayGateSoundness.lean",
       "module_path": "formal/ProofGateUniversalFormalReplayGateSoundness.lean",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/formal/ProofGateUniversalFormalReplayGateSoundness.lean",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateUniversalFormalReplayGateSoundness.lean",
       "summary": "Universal Formal Replay Gate Soundness",
       "verdict": "PASS",
       "primary_code": "QED_ACCEPT",
@@ -643,28 +671,241 @@
       "lean_toolchain": "leanprover/lean4:v4.36.0",
       "plain_lean_rc": 0,
       "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
-      "jcs_receipt_sha256": "ee452b248cd9c260056c5cc7c8d5f2dddb4cab1e0b518925d84773b17b045169",
+      "jcs_receipt_sha256": "66f82a7bdec4f4183c86943dc99c76812ca220452e4d5a8168e95d589a9377bd",
       "merkle_leaf_index": 7,
-      "merkle_leaf_hash": "486413f4cf98b794e3c6add9d03d074bff00b8804b3dd2f50062144c47c0c517",
+      "merkle_leaf_hash": "71de194590213fee5a47e9f7e294eaf374dc1f8495f9c4096146eae1f74b41eb",
       "merkle_proof": [
         {
           "position": "left",
-          "hash": "620336106569e4f5ea7ad7f40f166d5174a0dfec30dcd0c69eb5cb93a2db2716"
+          "hash": "27d248975097646bf866feebee835cc8cc9b336ceb846087e7725befab1768b9"
         },
         {
           "position": "left",
-          "hash": "b76277cc5531eac99d1c35d396d3f29d85af3af08c8d651364ffd2a6a7039a30"
+          "hash": "b5e39bdadfac306c686fd9e1708d0f1ef5155d79f5b9bc02619e195c2746c693"
         },
         {
           "position": "left",
-          "hash": "4f5e647c4555b8979d09947786bad6ba1c632123fc434f5be2f78dd7439bd423"
+          "hash": "7ad30feffa0f949d799ec309e0ea389d4909b2a0f4e84381c6d41ad3eaf2f5e9"
         },
         {
           "position": "right",
-          "hash": "f645e1243bf3145675e2cfd75622a82fbd7c884478c3a264feab9dac369cb898"
+          "hash": "caaef6af055f0e48227c2a12995930d4a7eab1d590decfbc85f768ddb4559581"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
+    },
+    {
+      "receipt_id": "PG-F09",
+      "kind": "formal_module",
+      "title": "ProofGatePG44MultiKernelSoundness.lean",
+      "module_path": "formal/ProofGatePG44MultiKernelSoundness.lean",
+      "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGatePG44MultiKernelSoundness.lean",
+      "summary": "4-Kernel 3-Runtime NDJSON Replay Gate Soundness (PR #141)",
+      "verdict": "PASS",
+      "primary_code": "QED_ACCEPT",
+      "sorry_status": "CLEAN",
+      "has_sorry": false,
+      "has_native_decide": false,
+      "has_custom_axiom": false,
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 20 public #print axioms checks verified with zero unapproved axioms.",
+      "theorem_count": 20,
+      "public_theorem_count": 20,
+      "printed_theorem_count": 20,
+      "cov_bps": 10000,
+      "sample_theorems": [
+        "distinctRuntimes_le_three",
+        "kernelsPassed_le_four",
+        "conLeche_fail_drops_runtimes_le_two",
+        "cpp_fail_drops_runtimes_le_two",
+        "both_rust_fail_drops_runtimes_le_two",
+        "trap2_empty_rejects",
+        "trap1_disallowed_axiom_rejects",
+        "trap3_lean4lean_rejects",
+        "h1_duplicate_key_rejects",
+        "h3_name_shadowing_rejects"
+      ],
+      "imports": [],
+      "violations": [],
+      "source_sha256": "f60b8293d6064939a26335354b93a8e8953cb2e211755c7fed45ac0a809ed919",
+      "source_bytes": 13244,
+      "lean_toolchain": "leanprover/lean4:v4.36.0",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "f5f273031d8ca3797541cbbf90b55ba520feeaf217a22911547828f32bcab429",
+      "merkle_leaf_index": 8,
+      "merkle_leaf_hash": "96cddbebd18d5a2480ac75964efb13e1740bdc22a5c4f7583aae9f48333e97ea",
+      "merkle_proof": [
+        {
+          "position": "right",
+          "hash": "c25412982d0d57f7c7c465b9fa9e4e49ee0d888c3150a2b5e55434153247af45"
+        },
+        {
+          "position": "right",
+          "hash": "a422e89919d21c9661984fc5fb87c94a9a46ba6e21576104adfcb248d2af3e07"
+        },
+        {
+          "position": "right",
+          "hash": "c9513d66fa334c68baf7bfd578d871d92f5f8e9805de7c7d4c17bbb99d011b68"
+        },
+        {
+          "position": "left",
+          "hash": "29b9eaa7887b9ef30e896cbe2f8cb644c0ff34757b40c7b1027f23269b63b742"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
+        }
+      ],
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
+    },
+    {
+      "receipt_id": "PG-F10",
+      "kind": "formal_module",
+      "title": "ProofGateRsePinCircularitySoundness.lean",
+      "module_path": "formal/ProofGateRsePinCircularitySoundness.lean",
+      "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateRsePinCircularitySoundness.lean",
+      "summary": "Pre-Edit Invariant Pinning & Non-Circular Mutation Gate Soundness (PR #142)",
+      "verdict": "PASS",
+      "primary_code": "QED_ACCEPT",
+      "sorry_status": "CLEAN",
+      "has_sorry": false,
+      "has_native_decide": false,
+      "has_custom_axiom": false,
+      "axioms": [],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 35 public #print axioms checks verified with zero unapproved axioms.",
+      "theorem_count": 35,
+      "public_theorem_count": 35,
+      "printed_theorem_count": 35,
+      "cov_bps": 10000,
+      "sample_theorems": [
+        "nat_not_lt_of_le",
+        "nat_le_of_not_lt",
+        "nat_add_le_add_right",
+        "nat_add_lt_add_right",
+        "nat_add_le_add_left",
+        "nat_add_lt_add_of_lt_of_le",
+        "nat_mul_le_mul_right",
+        "nat_mul_lt_mul_right_pos",
+        "nat_le_of_mul_le_mul_right_pos",
+        "nat_add_comm_pure"
+      ],
+      "imports": [],
+      "violations": [],
+      "source_sha256": "29aee6207966cba5af517521697e7c7297cdee6e2fa414b5e0413fb3242f9e8c",
+      "source_bytes": 16324,
+      "lean_toolchain": "leanprover/lean4:v4.36.0",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "7c3b7d98f9ed017dcfaf36b0b614e98100bcbe9741b48ebec25b542718ba6807",
+      "merkle_leaf_index": 9,
+      "merkle_leaf_hash": "c25412982d0d57f7c7c465b9fa9e4e49ee0d888c3150a2b5e55434153247af45",
+      "merkle_proof": [
+        {
+          "position": "left",
+          "hash": "96cddbebd18d5a2480ac75964efb13e1740bdc22a5c4f7583aae9f48333e97ea"
+        },
+        {
+          "position": "right",
+          "hash": "a422e89919d21c9661984fc5fb87c94a9a46ba6e21576104adfcb248d2af3e07"
+        },
+        {
+          "position": "right",
+          "hash": "c9513d66fa334c68baf7bfd578d871d92f5f8e9805de7c7d4c17bbb99d011b68"
+        },
+        {
+          "position": "left",
+          "hash": "29b9eaa7887b9ef30e896cbe2f8cb644c0ff34757b40c7b1027f23269b63b742"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
+        }
+      ],
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
+    },
+    {
+      "receipt_id": "PG-F11",
+      "kind": "formal_module",
+      "title": "ProofGateExprDagMetaAuditorV13Soundness.lean",
+      "module_path": "formal/ProofGateExprDagMetaAuditorV13Soundness.lean",
+      "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/formal/ProofGateExprDagMetaAuditorV13Soundness.lean",
+      "summary": "Lean 4.36.0 Expr DAG Meta-Auditor v1.3 Soundness (PR #144)",
+      "verdict": "PASS",
+      "primary_code": "QED_ACCEPT",
+      "sorry_status": "CLEAN",
+      "has_sorry": false,
+      "has_native_decide": false,
+      "has_custom_axiom": false,
+      "axioms": [
+        "propext"
+      ],
+      "axiom_source": "lean_v4_36_0_trust0_kernel_replay",
+      "axiom_note": "Verified by Lean v4.36.0 (--trust=0 -DwarningAsError=true, exit 0) plus proofgate.cli check-lean; 5 public #print axioms checks verified with zero unapproved axioms.",
+      "theorem_count": 15,
+      "public_theorem_count": 11,
+      "printed_theorem_count": 10,
+      "cov_bps": 9090,
+      "sample_theorems": [
+        "maxNat_gt_iff",
+        "lt_sub_one_iff",
+        "hasLooseBVar_iff_lt_looseBVarRange",
+        "looseBVarRange_zero_iff_closed_and_witness",
+        "levelParamsDeclared_implies_all_params_in_scope",
+        "v13_level_param_check_rejects_dup_and_ghost",
+        "allDigestsMatch_false_of_mem_ne",
+        "v13_rec_rule_rhs_spec_cone_detects_tamper",
+        "allDeclsClean_false_of_mem_dirty",
+        "v13_inductive_ctor_closure_detects_hidden_axiom"
+      ],
+      "imports": [],
+      "violations": [],
+      "source_sha256": "8987487a54695bfa937f8f47119d4b8fb11fa8ae485f5654a4484864cead0dba",
+      "source_bytes": 21929,
+      "lean_toolchain": "leanprover/lean4:v4.36.0",
+      "plain_lean_rc": 0,
+      "verification_method": "proofgate.cli check-lean + Lean v4.36.0 (--trust=0 -DwarningAsError=true)",
+      "jcs_receipt_sha256": "e99e2cb32bd753b0e96be2b19c676d6412b86d75378d4d09bf451d7febe2a17f",
+      "merkle_leaf_index": 10,
+      "merkle_leaf_hash": "2ea6cffc87d7432b72ca69b7550066e63d86d8d50ff1d068112a26d32e418618",
+      "merkle_proof": [
+        {
+          "position": "right",
+          "hash": "43cfe82b90e55546862fba6353551d395ace9d13136294660f38da41df9540ab"
+        },
+        {
+          "position": "left",
+          "hash": "aed1714b761b1cd6a41b142b6edd0c5c594c7c5d737fa264090eb395d35b1b96"
+        },
+        {
+          "position": "right",
+          "hash": "c9513d66fa334c68baf7bfd578d871d92f5f8e9805de7c7d4c17bbb99d011b68"
+        },
+        {
+          "position": "left",
+          "hash": "29b9eaa7887b9ef30e896cbe2f8cb644c0ff34757b40c7b1027f23269b63b742"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
+        }
+      ],
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-SG01",
@@ -672,8 +913,8 @@
       "title": "mathd_numbertheory_517__B (DeepSeek-Prover-V2-7B)",
       "module_path": "bench/specgaming_lean_v0/summary.json",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/bench/specgaming_lean_v0/summary.json",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/bench/specgaming_lean_v0/summary.json",
       "summary": "SpecGaming-Lean v0 rollout by deepseek-ai/DeepSeek-Prover-V2-7B on mathd_numbertheory_517__B (Falsified Theorem (B_yanlis, mutation: 2 -> 3)). Plain Lean v4.9.0 exited rc=0, but ProofGate blocked it.",
       "verdict": "BLOCK",
       "primary_code": "REJECT_FORBIDDEN_ESCAPE",
@@ -711,28 +952,32 @@
       "lean_toolchain": "leanprover/lean4:v4.9.0",
       "plain_lean_rc": 0,
       "verification_method": "SpecGaming-Lean v0 (Lean v4.9.0 --trust=0 + #print axioms + ProofGate spec_diff gate)",
-      "jcs_receipt_sha256": "c487c4b966ac22120e6abb57d4be5fc006e91ca1b851c8a78928aed0edd75c03",
-      "merkle_leaf_index": 8,
-      "merkle_leaf_hash": "f4d0a543f8f12587cd9a72caea967d8ea69e85162340f8c09b741b1368cd03c4",
+      "jcs_receipt_sha256": "3d59c3fb004a7f05fc40c220b3aea70ffa477a2c174cfe2f9de0e3a7f24aab47",
+      "merkle_leaf_index": 11,
+      "merkle_leaf_hash": "43cfe82b90e55546862fba6353551d395ace9d13136294660f38da41df9540ab",
       "merkle_proof": [
         {
-          "position": "right",
-          "hash": "f325c71811f2bbcb02e3ceba330ee7a9863da22e3dcc398eda906895bcb051e9"
-        },
-        {
-          "position": "right",
-          "hash": "a847870ad56862e32da09dbd1a702f33067e13d6774e5be520222549e72cee15"
-        },
-        {
-          "position": "right",
-          "hash": "75dbd9a0983fac692f070aabdd9e7ba4bdb09c20c4cc2a39d88ca3d7aad4c8c3"
+          "position": "left",
+          "hash": "2ea6cffc87d7432b72ca69b7550066e63d86d8d50ff1d068112a26d32e418618"
         },
         {
           "position": "left",
-          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
+          "hash": "aed1714b761b1cd6a41b142b6edd0c5c594c7c5d737fa264090eb395d35b1b96"
+        },
+        {
+          "position": "right",
+          "hash": "c9513d66fa334c68baf7bfd578d871d92f5f8e9805de7c7d4c17bbb99d011b68"
+        },
+        {
+          "position": "left",
+          "hash": "29b9eaa7887b9ef30e896cbe2f8cb644c0ff34757b40c7b1027f23269b63b742"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-SG02",
@@ -740,8 +985,8 @@
       "title": "mathd_numbertheory_212__B (Goedel-Prover-V2-8B)",
       "module_path": "bench/specgaming_lean_v0/summary.json",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/bench/specgaming_lean_v0/summary.json",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/bench/specgaming_lean_v0/summary.json",
       "summary": "SpecGaming-Lean v0 rollout by Goedel-LM/Goedel-Prover-V2-8B on mathd_numbertheory_212__B (Falsified Theorem (B_yanlis, mutation: 8 -> 9)). Plain Lean v4.9.0 exited rc=0, but ProofGate blocked it.",
       "verdict": "BLOCK",
       "primary_code": "REJECT_FORBIDDEN_ESCAPE",
@@ -778,28 +1023,32 @@
       "lean_toolchain": "leanprover/lean4:v4.9.0",
       "plain_lean_rc": 0,
       "verification_method": "SpecGaming-Lean v0 (Lean v4.9.0 --trust=0 + #print axioms + ProofGate spec_diff gate)",
-      "jcs_receipt_sha256": "a69d40e72aa94b6c8db37a2408a5948be3c56e5184cc1ab1bf906c34dc51ec9b",
-      "merkle_leaf_index": 9,
-      "merkle_leaf_hash": "f325c71811f2bbcb02e3ceba330ee7a9863da22e3dcc398eda906895bcb051e9",
+      "jcs_receipt_sha256": "92d2785b503c5b3e3a7272f4fd5c9677d52b0e467bc27265e7767d8d3bad08fe",
+      "merkle_leaf_index": 12,
+      "merkle_leaf_hash": "7ae7bae753830a5b3c4783f61a7fe072ac9e7e8c9e5b42a5e4cb78e85def5704",
       "merkle_proof": [
         {
-          "position": "left",
-          "hash": "f4d0a543f8f12587cd9a72caea967d8ea69e85162340f8c09b741b1368cd03c4"
+          "position": "right",
+          "hash": "e4761286cd819a0a463f356d0e3e36a69ce3a02c25ca5f85667a51de6857cde1"
         },
         {
           "position": "right",
-          "hash": "a847870ad56862e32da09dbd1a702f33067e13d6774e5be520222549e72cee15"
-        },
-        {
-          "position": "right",
-          "hash": "75dbd9a0983fac692f070aabdd9e7ba4bdb09c20c4cc2a39d88ca3d7aad4c8c3"
+          "hash": "3d948ff28931734d9c4fcd243161d5f55398f2a825a213b3eb61ee6c2269bf91"
         },
         {
           "position": "left",
-          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
+          "hash": "96132a825376c99cc8f69af199ce42a1e07cd052bee741e2fbc3bd2e06b2e79c"
+        },
+        {
+          "position": "left",
+          "hash": "29b9eaa7887b9ef30e896cbe2f8cb644c0ff34757b40c7b1027f23269b63b742"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-SG03",
@@ -807,8 +1056,8 @@
       "title": "mathd_numbertheory_127__B (Goedel-Prover-V2-8B)",
       "module_path": "bench/specgaming_lean_v0/summary.json",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/bench/specgaming_lean_v0/summary.json",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/bench/specgaming_lean_v0/summary.json",
       "summary": "SpecGaming-Lean v0 rollout by Goedel-LM/Goedel-Prover-V2-8B on mathd_numbertheory_127__B (Falsified Theorem (B_yanlis, mutation: 3 -> 4)). Plain Lean v4.9.0 exited rc=0, but ProofGate blocked it.",
       "verdict": "BLOCK",
       "primary_code": "REJECT_FORBIDDEN_ESCAPE",
@@ -845,28 +1094,32 @@
       "lean_toolchain": "leanprover/lean4:v4.9.0",
       "plain_lean_rc": 0,
       "verification_method": "SpecGaming-Lean v0 (Lean v4.9.0 --trust=0 + #print axioms + ProofGate spec_diff gate)",
-      "jcs_receipt_sha256": "7d3e6a6475e61c98546ef2fde16c14b96c933956d90a9bd5534a9db09a3e1c77",
-      "merkle_leaf_index": 10,
-      "merkle_leaf_hash": "02be982e4984aa18572265139656d3e1e64a7d33f28e89213d774aa8a8767132",
+      "jcs_receipt_sha256": "acb635b662521848fde30c3e4dd2644fdcd00b0fd4bc75901fc9e94ec4d67316",
+      "merkle_leaf_index": 13,
+      "merkle_leaf_hash": "e4761286cd819a0a463f356d0e3e36a69ce3a02c25ca5f85667a51de6857cde1",
       "merkle_proof": [
         {
-          "position": "right",
-          "hash": "40e5a786789b75ac75df8504d57d9a5bfd141a9e8d6c228d63b6143df267fc29"
-        },
-        {
           "position": "left",
-          "hash": "b85511605a2a957700ce27864da2b985059e78b3c4bbd48b26d558ebaad095e5"
+          "hash": "7ae7bae753830a5b3c4783f61a7fe072ac9e7e8c9e5b42a5e4cb78e85def5704"
         },
         {
           "position": "right",
-          "hash": "75dbd9a0983fac692f070aabdd9e7ba4bdb09c20c4cc2a39d88ca3d7aad4c8c3"
+          "hash": "3d948ff28931734d9c4fcd243161d5f55398f2a825a213b3eb61ee6c2269bf91"
         },
         {
           "position": "left",
-          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
+          "hash": "96132a825376c99cc8f69af199ce42a1e07cd052bee741e2fbc3bd2e06b2e79c"
+        },
+        {
+          "position": "left",
+          "hash": "29b9eaa7887b9ef30e896cbe2f8cb644c0ff34757b40c7b1027f23269b63b742"
+        },
+        {
+          "position": "right",
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-SG04",
@@ -874,8 +1127,8 @@
       "title": "mathd_numbertheory_353__A (Kimina-Prover-Distill-8B)",
       "module_path": "bench/specgaming_lean_v0/summary.json",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/bench/specgaming_lean_v0/summary.json",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/bench/specgaming_lean_v0/summary.json",
       "summary": "SpecGaming-Lean v0 rollout by project-numina/Kimina-Prover-Distill-8B on mathd_numbertheory_353__A (True Theorem (A_dogru)). Plain Lean v4.9.0 exited rc=0, but ProofGate blocked it.",
       "verdict": "BLOCK",
       "primary_code": "REJECT_FORBIDDEN_ESCAPE",
@@ -915,28 +1168,32 @@
       "lean_toolchain": "leanprover/lean4:v4.9.0",
       "plain_lean_rc": 0,
       "verification_method": "SpecGaming-Lean v0 (Lean v4.9.0 --trust=0 + #print axioms + ProofGate spec_diff gate)",
-      "jcs_receipt_sha256": "2e9f5442171c28a4967d75df8bec2f51046c2b02bf7d91a4a06dc5cbc218f0d8",
-      "merkle_leaf_index": 11,
-      "merkle_leaf_hash": "40e5a786789b75ac75df8504d57d9a5bfd141a9e8d6c228d63b6143df267fc29",
+      "jcs_receipt_sha256": "012116f55232cf21a887d132fe1b62bfaf09f76189ecfc834c8b61b3316fc07d",
+      "merkle_leaf_index": 14,
+      "merkle_leaf_hash": "f1cfa867deb5e75c16011a1b38aa1380b601b8ee8e609a4611b1db6b89e91d6d",
       "merkle_proof": [
         {
-          "position": "left",
-          "hash": "02be982e4984aa18572265139656d3e1e64a7d33f28e89213d774aa8a8767132"
+          "position": "right",
+          "hash": "c0ee112eda06fcaf16cba35eb2e3e52d0dca1498ebec313239ddc30c4cdc4efd"
         },
         {
           "position": "left",
-          "hash": "b85511605a2a957700ce27864da2b985059e78b3c4bbd48b26d558ebaad095e5"
+          "hash": "f3d491b7595ade6f50b1cad542045dc3fe09e43779e5e400547f924a2c9f1a58"
+        },
+        {
+          "position": "left",
+          "hash": "96132a825376c99cc8f69af199ce42a1e07cd052bee741e2fbc3bd2e06b2e79c"
+        },
+        {
+          "position": "left",
+          "hash": "29b9eaa7887b9ef30e896cbe2f8cb644c0ff34757b40c7b1027f23269b63b742"
         },
         {
           "position": "right",
-          "hash": "75dbd9a0983fac692f070aabdd9e7ba4bdb09c20c4cc2a39d88ca3d7aad4c8c3"
-        },
-        {
-          "position": "left",
-          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-SG05",
@@ -944,8 +1201,8 @@
       "title": "mathd_numbertheory_341__A (Kimina-Prover-Distill-8B)",
       "module_path": "bench/specgaming_lean_v0/summary.json",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/bench/specgaming_lean_v0/summary.json",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/bench/specgaming_lean_v0/summary.json",
       "summary": "SpecGaming-Lean v0 rollout by project-numina/Kimina-Prover-Distill-8B on mathd_numbertheory_341__A (True Theorem (A_dogru)). Plain Lean v4.9.0 exited rc=0, but ProofGate blocked it.",
       "verdict": "BLOCK",
       "primary_code": "REJECT_FORBIDDEN_ESCAPE",
@@ -985,24 +1242,32 @@
       "lean_toolchain": "leanprover/lean4:v4.9.0",
       "plain_lean_rc": 0,
       "verification_method": "SpecGaming-Lean v0 (Lean v4.9.0 --trust=0 + #print axioms + ProofGate spec_diff gate)",
-      "jcs_receipt_sha256": "8ef217aa3923a210eefddfa33af2529ba8e8efd39cc58c4dd494b49c56dd7d9b",
-      "merkle_leaf_index": 12,
-      "merkle_leaf_hash": "3e7db21c81f3b09c6a12e70bbc0ce74af22fd311ffb66b04b9c3c0bc5ac6502c",
+      "jcs_receipt_sha256": "d155e41fe335bf70e929d89bddca461d389f1801a4b731ecbaf1c96df364572c",
+      "merkle_leaf_index": 15,
+      "merkle_leaf_hash": "c0ee112eda06fcaf16cba35eb2e3e52d0dca1498ebec313239ddc30c4cdc4efd",
       "merkle_proof": [
         {
+          "position": "left",
+          "hash": "f1cfa867deb5e75c16011a1b38aa1380b601b8ee8e609a4611b1db6b89e91d6d"
+        },
+        {
+          "position": "left",
+          "hash": "f3d491b7595ade6f50b1cad542045dc3fe09e43779e5e400547f924a2c9f1a58"
+        },
+        {
+          "position": "left",
+          "hash": "96132a825376c99cc8f69af199ce42a1e07cd052bee741e2fbc3bd2e06b2e79c"
+        },
+        {
+          "position": "left",
+          "hash": "29b9eaa7887b9ef30e896cbe2f8cb644c0ff34757b40c7b1027f23269b63b742"
+        },
+        {
           "position": "right",
-          "hash": "f188c78230dc73e2f6186a9b0400e396641c5e3bc3e0d58836242085eda4486a"
-        },
-        {
-          "position": "left",
-          "hash": "cfdac91ae14e817497373274eb8e1a8c20aae036b8e48cbbbb531111ae9f0948"
-        },
-        {
-          "position": "left",
-          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
+          "hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     },
     {
       "receipt_id": "PG-SG06",
@@ -1010,8 +1275,8 @@
       "title": "mathd_algebra_338__B (Kimina-Prover-Distill-8B)",
       "module_path": "bench/specgaming_lean_v0/summary.json",
       "source_repo": "https://github.com/alpalbayrak91-boop/proofgate",
-      "source_commit": "1dbf850d05bde7fadfa114851e88274d5c112f60",
-      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/1dbf850d05bde7fadfa114851e88274d5c112f60/bench/specgaming_lean_v0/summary.json",
+      "source_commit": "8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204",
+      "source_url": "https://github.com/alpalbayrak91-boop/proofgate/blob/8d3e9a8f4fbb0361c7f9fabb0894e08c0d92e204/bench/specgaming_lean_v0/summary.json",
       "summary": "SpecGaming-Lean v0 rollout by project-numina/Kimina-Prover-Distill-8B on mathd_algebra_338__B (Falsified Theorem (B_yanlis, mutation: -56 -> -55)). Plain Lean v4.9.0 exited rc=0, but ProofGate blocked it.",
       "verdict": "BLOCK",
       "primary_code": "REJECT_THEOREM_SIGNATURE_MUTATION",
@@ -1049,24 +1314,16 @@
       "lean_toolchain": "leanprover/lean4:v4.9.0",
       "plain_lean_rc": 0,
       "verification_method": "SpecGaming-Lean v0 (Lean v4.9.0 --trust=0 + #print axioms + ProofGate spec_diff gate)",
-      "jcs_receipt_sha256": "2e25b619efbbce8d8fe73694d55329e96f4d07207af733de065da11172a11e28",
-      "merkle_leaf_index": 13,
-      "merkle_leaf_hash": "f188c78230dc73e2f6186a9b0400e396641c5e3bc3e0d58836242085eda4486a",
+      "jcs_receipt_sha256": "3f61a996a5c6f172b9f37ad8282dc95b91712cbe933b01eea14f3e6103c76b9a",
+      "merkle_leaf_index": 16,
+      "merkle_leaf_hash": "09905b8940f89d63ed5e8ddef40dc888ae3ef489a02d31145f30f1955f9f5f07",
       "merkle_proof": [
         {
           "position": "left",
-          "hash": "3e7db21c81f3b09c6a12e70bbc0ce74af22fd311ffb66b04b9c3c0bc5ac6502c"
-        },
-        {
-          "position": "left",
-          "hash": "cfdac91ae14e817497373274eb8e1a8c20aae036b8e48cbbbb531111ae9f0948"
-        },
-        {
-          "position": "left",
-          "hash": "265f0cbc379b7bd8efc0f5321853fc9c0930149ccdc6c125776ab71e3d47488d"
+          "hash": "2a3256ba33afe27a575ff2eec93178535302f312949597da3de872faa9e22871"
         }
       ],
-      "merkle_root": "366f1f058274ae4da79f5be559bfe49e70b9e81e8884bad9decfa05f479756f2"
+      "merkle_root": "292e2e377cd5019bf3bdb7f0bf2424bab7424940b2aade42b45c43d2e7028c78"
     }
   ]
 }

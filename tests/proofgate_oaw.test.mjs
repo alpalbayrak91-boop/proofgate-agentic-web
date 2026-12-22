@@ -14,6 +14,7 @@ import {
   filterReceipts,
   findReceipt,
   verifyLeanSnippetStatic,
+  verifyReceiptJsonBundle,
 } from "../verifier-core.js";
 import { App } from "../script.js";
 import { registerActions as registerSiteActions } from "../site-actions.js";
@@ -43,9 +44,10 @@ function collectActions(registerFn) {
 }
 
 test("data/receipts.json has valid RFC 6962 Merkle root and inclusion proofs", () => {
-  assert.equal(receiptsData.receipt_count, 14);
-  assert.equal(receiptsData.pass_count, 8);
+  assert.equal(receiptsData.receipt_count, receiptsData.pass_count + receiptsData.block_count);
+  assert.equal(receiptsData.pass_count, 11);
   assert.equal(receiptsData.block_count, 6);
+  assert.equal(receiptsData.receipt_count, 17);
 
   for (const r of receiptsData.receipts) {
     // Strip Merkle metadata added after leaf hashing to match generator
@@ -134,8 +136,8 @@ test("bridge-actions shares only the 3 public read-only tools", () => {
 });
 
 test("receipt filtering, lookup, staging, and sealing work end-to-end", async () => {
-  assert.equal(filterReceipts(receiptsData, { verdict: "PASS" }).length, 8);
-  assert.equal(filterReceipts(receiptsData, { verdict: "BLOCK" }).length, 6);
+  assert.equal(filterReceipts(receiptsData, { verdict: "PASS" }).length, receiptsData.pass_count);
+  assert.equal(filterReceipts(receiptsData, { verdict: "BLOCK" }).length, receiptsData.block_count);
   assert.equal(filterReceipts(receiptsData, { sorry_status: "FOUND" }).length, 3);
 
   const sg04 = findReceipt(receiptsData, "PG-SG04");
@@ -243,9 +245,9 @@ test("D1 sealDraft honors confirmAction decline/confirm and D5 phrasing is prese
   assert.equal(badRes.ok, false);
 });
 
-test("all 8 formal_module receipts have real Lean v4.36.0 --trust=0 kernel replay provenance", () => {
+test("all formal_module receipts have real Lean v4.36.0 --trust=0 kernel replay provenance", () => {
   const formal = receiptsData.receipts.filter((r) => r.kind === "formal_module");
-  assert.equal(formal.length, 8);
+  assert.equal(formal.length, receiptsData.pass_count);
   for (const r of formal) {
     assert.equal(r.axiom_source, "lean_v4_36_0_trust0_kernel_replay", r.receipt_id);
     assert.equal(r.plain_lean_rc, 0, r.receipt_id);
@@ -254,13 +256,16 @@ test("all 8 formal_module receipts have real Lean v4.36.0 --trust=0 kernel repla
     assert.ok(Array.isArray(r.axioms), r.receipt_id);
     assert.ok(Number.isInteger(r.public_theorem_count) && r.public_theorem_count > 0, r.receipt_id);
   }
+  const pgf10 = formal.find((r) => r.receipt_id === "PG-F10");
+  assert.ok(pgf10, "PG-F10 (RsePinCircularity) must be present");
+  assert.deepEqual(pgf10.axioms, [], "PG-F10 has zero kernel axioms");
 });
 
-test("verifyAllReceiptsMerkleProofs verifies 14/14 receipts against committed root", async () => {
+test("verifyAllReceiptsMerkleProofs verifies all receipts against committed root", async () => {
   const res = await App.page.verifyAllReceiptsMerkleProofs();
   assert.equal(res.ok, true);
-  assert.equal(res.total, 14);
-  assert.equal(res.verified_count, 14);
+  assert.equal(res.total, receiptsData.receipt_count);
+  assert.equal(res.verified_count, receiptsData.receipt_count);
   assert.deepEqual(res.failed_ids, []);
   assert.equal(res.merkle_root, receiptsData.merkle_root);
   assert.ok(typeof res.duration_ms === "number" && res.duration_ms >= 0);
@@ -398,4 +403,34 @@ test("offline CLI scripts/verify_receipt.mjs accepts valid PG-F01 and rejects ta
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("verifyReceiptJsonBundle verifies valid JSON, rejects tamper, syntax error, and wrong root", async () => {
+  const first = receiptsData.receipts[0];
+  const latestFormal = receiptsData.receipts.find((r) => r.receipt_id === "PG-F11");
+  assert.ok(latestFormal, "PG-F11 must be present");
+
+  for (const r of [first, latestFormal]) {
+    const ok = await verifyReceiptJsonBundle(JSON.stringify(r), receiptsData.merkle_root);
+    assert.equal(ok.ok, true, r.receipt_id);
+    assert.equal(ok.leaf_hash_ok, true, r.receipt_id);
+    assert.equal(ok.merkle_root_ok, true, r.receipt_id);
+  }
+
+  const tampered = await verifyReceiptJsonBundle(
+    JSON.stringify({ ...latestFormal, summary: `${latestFormal.summary}!` }),
+    receiptsData.merkle_root
+  );
+  assert.equal(tampered.ok, false);
+  assert.equal(tampered.leaf_hash_ok, false);
+  assert.equal(tampered.merkle_root_ok, false);
+
+  const badJson = await verifyReceiptJsonBundle("{not-json", receiptsData.merkle_root);
+  assert.equal(badJson.ok, false);
+  assert.match(badJson.reason, /Invalid JSON/);
+
+  const wrongRoot = await verifyReceiptJsonBundle(JSON.stringify(first), "0".repeat(64));
+  assert.equal(wrongRoot.ok, false);
+  assert.equal(wrongRoot.leaf_hash_ok, true);
+  assert.equal(wrongRoot.merkle_root_ok, false);
 });
