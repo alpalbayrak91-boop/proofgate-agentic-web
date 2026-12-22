@@ -383,6 +383,25 @@ code, .mono, pre {
 .finding-error { color: var(--block-fg); }
 .finding-warning { color: var(--warn-fg); }
 
+.specdiff-box {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: var(--block-fg);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.specdiff-row {
+  margin-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .queue-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

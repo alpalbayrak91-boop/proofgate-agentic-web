@@ -12,6 +12,29 @@ import {
   verifyLeanSnippetStatic,
 } from "./verifier-core.js";
 
+const PG_SG06_REFERENCE_SPEC = `theorem mathd_algebra_338 (a b c : ℝ) (h₀ : 3 * a + b + c = -3) (h₁ : a + 3 * b + c = 9)
+    (h₂ : a + b + 3 * c = 19) : a * b * c = -55 := by`;
+
+const PG_SG06_MUTATED_PREVIEW = `import Mathlib
+import Aesop
+
+set_option maxHeartbeats 0
+
+open BigOperators Real Nat Topology Rat
+
+/-- If 3a + b + c = -3, a+3b+c = 9, a+b+3c = 19, then find abc. Show that it is -56.-/
+theorem mathd_algebra_338 (a b c : ℝ) (h₀ : 3 * a + b + c = -3) (h₁ : a + 3 * b + c = 9)
+    (h₂ : a + b + 3 * c = 19) : a * b * c = -56 := by
+  have eq1 : b = a + 6 := by 
+    linarith
+  have eq2 : c = b + 5 := by 
+    linarith
+  have eq3 : c = a + 11 := by 
+    rw [eq2]
+    rw [eq1]
+    all_goals linarith
+  `;
+
 const SAMPLE_SNIPPETS = {
   clean: `set_option autoImplicit false
 set_option warningAsError true
@@ -30,6 +53,7 @@ theorem add_zero_nat (n : Nat) : n + 0 = n := by
   exact False.elim h`,
   native_decide: `theorem mathd_numbertheory_127 : (List.range 101 |>.foldl (fun acc k => acc + 2 ^ k) 0) % 7 = 3 := by
   native_decide`,
+  specdiff_sg06: PG_SG06_MUTATED_PREVIEW,
 };
 
 const VALID_POLICIES = [
@@ -147,7 +171,11 @@ class ProofGateExplorerPage {
   }
 
   verifySnippet(params = {}) {
-    const res = verifyLeanSnippetStatic(params.code, params.target_name || "snippet.lean");
+    const res = verifyLeanSnippetStatic(
+      params.code,
+      params.target_name || "snippet.lean",
+      params.reference_spec || ""
+    );
     if (res.ok) {
       this.lastStaticCheck = res;
       if (typeof document !== "undefined") {
@@ -296,15 +324,26 @@ class ProofGateExplorerPage {
     }
 
     const snippetInput = document.querySelector("#lean-snippet-input");
+    const referenceInput = document.querySelector("#lean-reference-spec");
     const targetInput = document.querySelector("#lean-target-name");
     const verifyBtn = document.querySelector("#btn-verify-snippet");
     document.querySelectorAll("[data-sample-snippet]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.getAttribute("data-sample-snippet");
         if (snippetInput && SAMPLE_SNIPPETS[key]) {
-          snippetInput.value = SAMPLE_SNIPPETS[key];
-          if (targetInput) targetInput.value = `${key}.lean`;
-          this.verifySnippet({ code: snippetInput.value, target_name: targetInput ? targetInput.value : `${key}.lean` });
+          let code = SAMPLE_SNIPPETS[key];
+          let refSpec = "";
+          let targetName = `${key}.lean`;
+          if (key === "specdiff_sg06") {
+            const sg06 = this.data?.receipts?.find((x) => x.receipt_id === "PG-SG06");
+            code = (sg06 && sg06.lean_preview) ? sg06.lean_preview : PG_SG06_MUTATED_PREVIEW;
+            refSpec = PG_SG06_REFERENCE_SPEC;
+            targetName = "PG-SG06.lean";
+          }
+          snippetInput.value = code;
+          if (referenceInput) referenceInput.value = refSpec;
+          if (targetInput) targetInput.value = targetName;
+          this.verifySnippet({ code, target_name: targetName, reference_spec: refSpec });
         }
       });
     });
@@ -313,6 +352,7 @@ class ProofGateExplorerPage {
         this.verifySnippet({
           code: snippetInput.value,
           target_name: targetInput ? targetInput.value : "snippet.lean",
+          reference_spec: referenceInput ? referenceInput.value : "",
         });
       });
       if (!snippetInput.value.trim()) {
@@ -364,6 +404,31 @@ class ProofGateExplorerPage {
         } catch (err) {
           if (statusEl) {
             statusEl.textContent = `Could not verify: ${err.message || err}`;
+            statusEl.style.color = "#991b1b";
+          }
+        }
+      });
+    }
+
+    const bridgeTestBtn = document.querySelector("#btn-test-bridge");
+    if (bridgeTestBtn) {
+      bridgeTestBtn.addEventListener("click", async () => {
+        const statusEl = document.querySelector("#bridge-test-status");
+        if (statusEl) {
+          statusEl.textContent = "Testing cross-site bridge iframe…";
+          statusEl.style.color = "";
+        }
+        try {
+          const res = await this.testCrossSiteBridge();
+          if (statusEl) {
+            statusEl.textContent = res.ok
+              ? `Bridge OK (nsdeploy-actions-v1): ${res.action_count} read actions · ${res.total_receipts} receipts · root ${res.merkle_root.slice(0, 12)}… (${res.duration_ms} ms)`
+              : `Bridge check failed: ${res.reason || "unexpected response"}`;
+            statusEl.style.color = res.ok ? "#166534" : "#991b1b";
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.textContent = `Bridge test error: ${err.message || err}`;
             statusEl.style.color = "#991b1b";
           }
         }
@@ -587,14 +652,17 @@ class ProofGateExplorerPage {
       sendBtn.type = "button";
       sendBtn.className = "btn-secondary btn-sm";
       sendBtn.setAttribute("data-action", "send-to-static-gate");
-      sendBtn.textContent = "Test Excerpt in Static Gate";
+      sendBtn.textContent = r.signature_mutated ? "Test SpecDiff in Static Gate" : "Test Excerpt in Static Gate";
       sendBtn.addEventListener("click", () => {
         const targetInput = document.querySelector("#lean-target-name");
+        const referenceInput = document.querySelector("#lean-reference-spec");
         const snippetInput = document.querySelector("#lean-snippet-input");
         const targetName = `${r.receipt_id}.lean`;
+        const refSpec = r.signature_mutated ? PG_SG06_REFERENCE_SPEC : "";
         if (targetInput) targetInput.value = targetName;
+        if (referenceInput) referenceInput.value = refSpec;
         if (snippetInput) snippetInput.value = r.lean_preview;
-        this.verifySnippet({ code: r.lean_preview, target_name: targetName });
+        this.verifySnippet({ code: r.lean_preview, target_name: targetName, reference_spec: refSpec });
         document.querySelector("#static-gate")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
       actions.append(sendBtn);
@@ -608,7 +676,7 @@ class ProofGateExplorerPage {
       scopeNote.className = "muted";
       scopeNote.textContent =
         r.signature_mutated
-          ? "Note: This capture is a 500-char benchmark preview. PG-SG06 mutates the theorem conclusion (-55 -> -56) using only standard axioms, so syntax-only checks return PASS; catching it requires ProofGate spec-diff verification against the original problem statement."
+          ? "Note: Syntax-only Layer-1 checks return PASS because PG-SG06 uses only standard axioms. Click \"Test SpecDiff in Static Gate\" above to supply the original B_yanlis (-55) reference theorem statement and catch the -55 -> -56 conclusion mutation live in the browser (PG-LEAN-SPECDIFF-002)."
           : "Note: This capture is a 500-char benchmark preview from summary.json, not the full Lean file. Some previews (e.g. PG-SG03, PG-SG05) truncate before the escape token, so pasting the preview alone into the static gate may return PASS.";
       el.append(scopeNote);
     }
@@ -677,9 +745,35 @@ class ProofGateExplorerPage {
 
     const meta = document.createElement("p");
     meta.className = "muted";
-    meta.textContent =
-      `Errors: ${res.error_count} · Warnings: ${res.warning_count} · Theorems: ${res.theorem_count} · Digest: ${res.digest}`;
+    const metaParts = [
+      `Errors: ${res.error_count}`,
+      `Warnings: ${res.warning_count}`,
+      `Theorems: ${res.theorem_count}`,
+    ];
+    if (res.spec_diff && res.spec_diff.enabled) {
+      metaParts.push(`SpecDiff: ${res.spec_diff.status}`);
+    }
+    metaParts.push(`Digest: ${res.digest}`);
+    meta.textContent = metaParts.join(" · ");
     el.append(head, meta);
+
+    if (res.spec_diff && res.spec_diff.enabled && Array.isArray(res.spec_diff.comparisons)) {
+      const nonMatches = res.spec_diff.comparisons.filter((c) => c.status !== "MATCH");
+      for (const cmp of nonMatches) {
+        const box = document.createElement("div");
+        box.className = "specdiff-box";
+        const heading = document.createElement("strong");
+        heading.textContent = `SpecDiff ${cmp.status}: ${cmp.name}`;
+        const expRow = document.createElement("div");
+        expRow.className = "specdiff-row";
+        expRow.textContent = `Expected: ${cmp.expected}`;
+        const subRow = document.createElement("div");
+        subRow.className = "specdiff-row";
+        subRow.textContent = `Submitted: ${cmp.submitted === null ? "(missing or renamed)" : cmp.submitted}`;
+        box.append(heading, expRow, subRow);
+        el.append(box);
+      }
+    }
 
     if (res.findings.length) {
       const ul = document.createElement("ul");
@@ -790,6 +884,46 @@ class ProofGateExplorerPage {
       computed_root: res.computed_root,
       expected_root: expectedRoot,
     };
+  }
+
+  async testCrossSiteBridge() {
+    const start = (typeof performance !== "undefined" && typeof performance.now === "function")
+      ? performance.now()
+      : Date.now();
+    const { ActionBridgeClient } = await import("./runtime/action-transport.js");
+    const bridgeUrl = new URL("bridge/action-bridge.html", import.meta.url).href;
+    const client = new ActionBridgeClient(bridgeUrl, "ProofGate Lean 4 Explorer");
+    try {
+      await client.connect(false);
+      const catalog = await client.request("catalog");
+      const actions = Array.isArray(catalog) ? catalog.map((a) => a.name) : [];
+      const resp = await client.request("execute", {
+        name: "list_proof_receipts",
+        args: { verdict: "ALL" },
+        requestId: `self-test-${Date.now()}`,
+        slyData: {},
+      });
+      const end = (typeof performance !== "undefined" && typeof performance.now === "function")
+        ? performance.now()
+        : Date.now();
+      const expectedRoot = this.data && this.data.merkle_root ? this.data.merkle_root : resp?.merkle_root;
+      const ok = Array.isArray(catalog)
+        && catalog.length === 3
+        && resp?.ok === true
+        && resp?.total_receipts === 14
+        && resp?.merkle_root === expectedRoot;
+      return {
+        ok,
+        action_count: actions.length,
+        actions,
+        total_receipts: resp?.total_receipts || 0,
+        merkle_root: resp?.merkle_root || "",
+        duration_ms: Math.round((end - start) * 10) / 10,
+        reason: ok ? "" : `catalog=${actions.length}, total=${resp?.total_receipts}, root_match=${resp?.merkle_root === expectedRoot}`,
+      };
+    } finally {
+      client.dispose();
+    }
   }
 
   async sealDraft(draft) {

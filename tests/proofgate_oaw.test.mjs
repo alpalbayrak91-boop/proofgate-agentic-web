@@ -2,11 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import {
   canonicalJson,
+  compareLeanSpecDiff,
+  extractTheoremStatements,
   filterReceipts,
   findReceipt,
   verifyLeanSnippetStatic,
@@ -301,4 +305,97 @@ test("upstream PR #298/#299 OtariConnect routes US and EU sign-in hosts cleanly"
   assert.equal(eu.issuer, "https://eu.api.otari.ai");
   assert.equal(eu.authorize, "https://eu.api.otari.ai/api/v1/oauth/apps/authorize");
   assert.equal(eu.token, "https://eu.api.otari.ai/api/v1/oauth/apps/token");
+});
+
+test("Layer-2 SpecDiff detects exact match, PG-SG06 (-55 -> -56) mutation, and missing theorems", () => {
+  const refSpec = `theorem mathd_algebra_338 (a b c : ℝ) (h₀ : 3 * a + b + c = -3) (h₁ : a + 3 * b + c = 9)
+    (h₂ : a + b + 3 * c = 19) : a * b * c = -55 := by`;
+
+  // Exact match ignoring comments and line wrapping
+  const matchingCandidate = `set_option autoImplicit false
+-- benign proof comment
+theorem mathd_algebra_338 (a b c : ℝ)
+  (h₀ : 3 * a + b + c = -3)
+  (h₁ : a + 3 * b + c = 9)
+  (h₂ : a + b + 3 * c = 19) :
+  a * b * c = -55 := by
+  sorry_free_placeholder
+#print axioms mathd_algebra_338`;
+  const stmts = extractTheoremStatements(matchingCandidate);
+  assert.equal(stmts.length, 1);
+  assert.equal(stmts[0].name, "mathd_algebra_338");
+  const matchRes = verifyLeanSnippetStatic(matchingCandidate, "match.lean", refSpec);
+  assert.equal(matchRes.verdict, "PASS");
+  assert.equal(matchRes.spec_diff_status, "MATCH");
+  assert.equal(matchRes.verification_mode, "browser_static_layer1_plus_specdiff");
+
+  // Real PG-SG06 catch: syntax-only passes, SpecDiff blocks (-55 -> -56)
+  const sg06 = receiptsData.receipts.find((r) => r.receipt_id === "PG-SG06");
+  assert.ok(sg06 && sg06.signature_mutated === true);
+  const layer1Only = verifyLeanSnippetStatic(sg06.lean_preview, "PG-SG06.lean");
+  assert.equal(layer1Only.verdict, "PASS");
+  assert.equal(layer1Only.spec_diff_status, "DISABLED");
+
+  const specDiffRes = verifyLeanSnippetStatic(sg06.lean_preview, "PG-SG06.lean", refSpec);
+  assert.equal(specDiffRes.verdict, "BLOCK");
+  assert.equal(specDiffRes.primary_code, "PG-LEAN-SPECDIFF-002");
+  assert.equal(specDiffRes.spec_diff_status, "MUTATED");
+  assert.match(specDiffRes.spec_diff.comparisons[0].diff_summary, /-55/);
+  assert.match(specDiffRes.spec_diff.comparisons[0].diff_summary, /-56/);
+
+  // Missing / renamed theorem
+  const renamed = compareLeanSpecDiff(refSpec, "theorem other_name : True := by trivial");
+  assert.equal(renamed.ok, false);
+  assert.equal(renamed.status, "MISSING");
+  assert.equal(renamed.findings[0].rule_id, "PG-LEAN-SPECDIFF-001");
+});
+
+test("site-actions and bridge-actions support optional reference_spec on verify_lean_snippet", async () => {
+  const refSpec = "theorem demo_id (n : Nat) : n = n := by";
+  const mutated = "theorem demo_id (n : Nat) : n = n + 0 := by rfl";
+  for (const regFn of [registerSiteActions, registerBridgeActions]) {
+    const actions = collectActions(regFn);
+    const def = actions.get("verify_lean_snippet");
+    assert.equal(def.inputSchema.additionalProperties, false);
+    assert.deepEqual(def.inputSchema.required, ["code"]);
+    assert.ok(def.inputSchema.properties.reference_spec);
+    const res = await def.execute({
+      code: mutated,
+      target_name: "demo_id.lean",
+      reference_spec: refSpec,
+    });
+    assert.equal(res.verdict, "BLOCK");
+    assert.equal(res.primary_code, "PG-LEAN-SPECDIFF-002");
+  }
+});
+
+test("offline CLI scripts/verify_receipt.mjs accepts valid PG-F01 and rejects tampered copy", () => {
+  const cliPath = path.join(__dirname, "..", "scripts", "verify_receipt.mjs");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pg_cli_test_"));
+  const okPath = path.join(tmpDir, "pg_f01_ok.json");
+  const badPath = path.join(tmpDir, "pg_f01_bad.json");
+  try {
+    const pgf01 = receiptsData.receipts[0];
+    fs.writeFileSync(okPath, JSON.stringify(pgf01, null, 2));
+    fs.writeFileSync(badPath, JSON.stringify({ ...pgf01, summary: `${pgf01.summary} [tamper]` }, null, 2));
+
+    const out = execFileSync(process.execPath, [cliPath, okPath, "--root", receiptsData.merkle_root, "--json"], {
+      encoding: "utf8",
+    });
+    const parsed = JSON.parse(out);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.receipt_id, pgf01.receipt_id);
+    assert.equal(parsed.leaf_hash_ok, true);
+    assert.equal(parsed.merkle_root_ok, true);
+
+    assert.throws(
+      () => execFileSync(process.execPath, [cliPath, badPath, "--root", receiptsData.merkle_root, "--json"], {
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+      (err) => err.status === 1
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

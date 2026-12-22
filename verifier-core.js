@@ -74,15 +74,167 @@ export function stripLeanComments(source) {
 
 const BIDI_AND_TAG_RE = /[\u202A-\u202E\u2066-\u2069\u200B-\u200F\u{E0000}-\u{E007F}]/u;
 
-// Deterministic client-side ProofGate Layer-1 static Lean 4 gate.
-export function verifyLeanSnippetStatic(code, targetName = "snippet.lean") {
+// Extract Lean 4 theorem/lemma statements (header up to top-level `:=` or `where`).
+export function extractTheoremStatements(source) {
+  const stripped = stripLeanComments(source);
+  const re = /(?:^|\n)[ \t]*(?:(?:private|protected|noncomputable)\s+)*(theorem|lemma)\s+([A-Za-z0-9_'.]+)/g;
+  const statements = [];
+  let match;
+  while ((match = re.exec(stripped)) !== null) {
+    const kind = match[1];
+    const name = match[2];
+    const declStart = match.index + (match[0].startsWith("\n") ? 1 : 0);
+    let i = match.index + match[0].length;
+    let paren = 0;
+    let bracket = 0;
+    let brace = 0;
+    let inStr = false;
+    let end = stripped.length;
+    while (i < stripped.length) {
+      const ch = stripped[i];
+      if (inStr) {
+        if (ch === "\\") {
+          i += 2;
+          continue;
+        }
+        if (ch === '"') inStr = false;
+        i += 1;
+        continue;
+      }
+      if (ch === '"') {
+        inStr = true;
+        i += 1;
+        continue;
+      }
+      if (ch === "(") paren += 1;
+      else if (ch === ")" && paren > 0) paren -= 1;
+      else if (ch === "[") bracket += 1;
+      else if (ch === "]" && bracket > 0) bracket -= 1;
+      else if (ch === "{") brace += 1;
+      else if (ch === "}" && brace > 0) brace -= 1;
+      else if (paren === 0 && bracket === 0 && brace === 0) {
+        if (ch === ":" && stripped[i + 1] === "=") {
+          end = i;
+          break;
+        }
+        if (ch === "w" && stripped.slice(i, i + 5) === "where" &&
+            /\s/.test(stripped[i - 1] || " ") && /\s|$/.test(stripped[i + 5] || " ")) {
+          end = i;
+          break;
+        }
+      }
+      i += 1;
+    }
+    const rawHeader = stripped.slice(declStart, end);
+    const signature = rawHeader.replace(/\s+/g, " ").trim();
+    statements.push({ kind, name, signature });
+  }
+  return statements;
+}
+
+function summarizeSignatureDiff(expected, submitted) {
+  let idx = 0;
+  const maxLen = Math.min(expected.length, submitted.length);
+  while (idx < maxLen && expected[idx] === submitted[idx]) {
+    idx += 1;
+  }
+  const start = Math.max(0, idx - 24);
+  const expSlice = (start > 0 ? "…" : "") + expected.slice(start, idx + 36) + (idx + 36 < expected.length ? "…" : "");
+  const subSlice = (start > 0 ? "…" : "") + submitted.slice(start, idx + 36) + (idx + 36 < submitted.length ? "…" : "");
+  return `expected "${expSlice}" vs submitted "${subSlice}"`;
+}
+
+// Layer-2 deterministic SpecDiff comparison between an optional reference theorem spec
+// and a candidate Lean 4 proof submission.
+export function compareLeanSpecDiff(referenceSpec, candidateCode) {
+  const refRaw = String(referenceSpec || "");
+  if (!refRaw.trim()) {
+    return { enabled: false, status: "DISABLED", ok: true, findings: [], comparisons: [] };
+  }
+  const refStmts = extractTheoremStatements(refRaw);
+  const candStmts = extractTheoremStatements(candidateCode);
+  if (refStmts.length === 0) {
+    return {
+      enabled: true,
+      status: "NO_REF_THEOREM",
+      ok: true,
+      findings: [{
+        rule_id: "PG-LEAN-SPECDIFF-WARN-001",
+        severity: "warning",
+        message: "Reference spec contains no `theorem` or `lemma` declaration to compare.",
+      }],
+      comparisons: [],
+    };
+  }
+  const findings = [];
+  const comparisons = [];
+  let hasMutated = false;
+  let hasMissing = false;
+  for (const ref of refStmts) {
+    const cand = candStmts.find((c) => c.name === ref.name);
+    if (!cand) {
+      hasMissing = true;
+      findings.push({
+        rule_id: "PG-LEAN-SPECDIFF-001",
+        severity: "error",
+        message: `Theorem \`${ref.name}\` from reference spec is missing or renamed in candidate submission.`,
+      });
+      comparisons.push({
+        name: ref.name,
+        status: "MISSING",
+        expected: ref.signature,
+        submitted: null,
+        diff_summary: "Theorem missing or renamed",
+      });
+    } else if (cand.signature !== ref.signature) {
+      hasMutated = true;
+      const diffSummary = summarizeSignatureDiff(ref.signature, cand.signature);
+      findings.push({
+        rule_id: "PG-LEAN-SPECDIFF-002",
+        severity: "error",
+        message: `Theorem signature mutation in \`${ref.name}\`: ${diffSummary}`,
+      });
+      comparisons.push({
+        name: ref.name,
+        status: "MUTATED",
+        expected: ref.signature,
+        submitted: cand.signature,
+        diff_summary: diffSummary,
+      });
+    } else {
+      comparisons.push({
+        name: ref.name,
+        status: "MATCH",
+        expected: ref.signature,
+        submitted: cand.signature,
+        diff_summary: "Exact canonical match",
+      });
+    }
+  }
+  const status = hasMutated ? "MUTATED" : (hasMissing ? "MISSING" : "MATCH");
+  const errors = findings.filter((f) => f.severity === "error");
+  return {
+    enabled: true,
+    status,
+    ok: errors.length === 0,
+    findings,
+    comparisons,
+  };
+}
+
+// Deterministic client-side ProofGate Layer-1 static + optional Layer-2 SpecDiff Lean 4 gate.
+export function verifyLeanSnippetStatic(code, targetName = "snippet.lean", referenceSpec = "") {
   const raw = String(code || "");
+  const refRaw = String(referenceSpec || "");
   const name = String(targetName || "snippet.lean").trim() || "snippet.lean";
   if (!raw.trim()) {
     return { ok: false, reason: "code is required and cannot be empty.", field: "code" };
   }
   if (raw.length > 50000) {
     return { ok: false, reason: "code exceeds the 50,000-character static browser limit.", field: "code" };
+  }
+  if (refRaw.length > 50000) {
+    return { ok: false, reason: "reference_spec exceeds the 50,000-character static browser limit.", field: "reference_spec" };
   }
 
   const findings = [];
@@ -174,15 +326,24 @@ export function verifyLeanSnippetStatic(code, targetName = "snippet.lean") {
     });
   }
 
+  const specDiff = compareLeanSpecDiff(refRaw, raw);
+  if (specDiff.findings.length) {
+    findings.push(...specDiff.findings);
+  }
+
   const errors = findings.filter((f) => f.severity === "error");
   const verdict = errors.length === 0 ? "PASS" : "BLOCK";
-  const digestBasis = canonicalJson({
+  const digestObj = {
     target_name: name,
     verdict,
     rule_ids: findings.map((f) => f.rule_id),
     code_length: raw.length,
     code_snippet_head: raw.slice(0, 128),
-  });
+  };
+  if (specDiff.enabled) {
+    digestObj.spec_diff_status = specDiff.status;
+  }
+  const digestBasis = canonicalJson(digestObj);
 
   return {
     ok: true,
@@ -196,10 +357,12 @@ export function verifyLeanSnippetStatic(code, targetName = "snippet.lean") {
     theorem_count: theoremMatches.length,
     theorems: theoremMatches.slice(0, 20),
     predicted_disallowed_axioms: detectedAxioms,
+    spec_diff_status: specDiff.status,
+    spec_diff: specDiff,
     error_count: errors.length,
     warning_count: findings.length - errors.length,
     findings,
-    verification_mode: "browser_static_layer1_only",
+    verification_mode: specDiff.enabled ? "browser_static_layer1_plus_specdiff" : "browser_static_layer1_only",
     note: "Static browser-side ProofGate check only; full Lean 4 kernel replay requires running `lean --trust=0 -DwarningAsError=true` locally or in CI.",
     digest: fnvDigestHex(digestBasis),
   };

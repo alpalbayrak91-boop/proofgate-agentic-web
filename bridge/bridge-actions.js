@@ -73,7 +73,7 @@ class BridgeActions {
 
     actions.register({
       name: "verify_lean_snippet",
-      description: "Run ProofGate's deterministic static Layer-1 Lean 4 check on a snippet (detects sorry/admit, native_decide, debug.skipKernelTC, custom axioms, Trojan Unicode). Read-only.",
+      description: "Run ProofGate's deterministic static Layer-1 Lean 4 check on a snippet (detects sorry/admit, native_decide, debug.skipKernelTC, custom axioms, Trojan Unicode) plus optional Layer-2 SpecDiff theorem signature-mutation detection when reference_spec is supplied. Read-only.",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.EVERY_SITE,
@@ -84,9 +84,19 @@ class BridgeActions {
         properties: {
           code: { type: "string", minLength: 1, maxLength: 50000 },
           target_name: { type: "string", maxLength: 120 },
+          reference_spec: {
+            type: "string",
+            maxLength: 50000,
+            description: "Optional original Lean 4 theorem statement to verify against for ProofGate SpecDiff signature-mutation detection.",
+          },
         },
       },
-      execute: (args) => verifyLeanSnippetStatic(args && args.code, (args && args.target_name) || "snippet.lean"),
+      execute: (args) =>
+        verifyLeanSnippetStatic(
+          args && args.code,
+          (args && args.target_name) || "snippet.lean",
+          (args && args.reference_spec) || ""
+        ),
     });
   }
 }

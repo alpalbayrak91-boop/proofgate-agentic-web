@@ -66,7 +66,7 @@ class SiteActions {
   static verifyLeanSnippetAction() {
     return {
       name: "verify_lean_snippet",
-      description: "Run ProofGate's deterministic client-side Layer-1 static Lean 4 gate on a snippet (detects sorry/admit, native_decide, debug.skipKernelTC, Meta.mkSorry, custom axiom declarations, unsafe/extern, and Trojan BiDi/Tag Unicode). Does not run a server-side Lean kernel.",
+      description: "Run ProofGate's deterministic client-side Layer-1 static Lean 4 gate on a snippet (detects sorry/admit, native_decide, debug.skipKernelTC, Meta.mkSorry, custom axiom declarations, unsafe/extern, and Trojan BiDi/Tag Unicode) plus optional Layer-2 SpecDiff theorem signature-mutation detection when reference_spec is supplied. Does not run a server-side Lean kernel.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -83,6 +83,11 @@ class SiteActions {
             type: "string",
             maxLength: 120,
             description: "Optional label or filename for the snippet.",
+          },
+          reference_spec: {
+            type: "string",
+            maxLength: 50000,
+            description: "Optional original Lean 4 theorem statement to verify against for ProofGate SpecDiff signature-mutation detection.",
           },
         },
       },

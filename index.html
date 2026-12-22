@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ProofGate Lean 4 Verification &amp; Receipt Explorer</title>
     <meta name="description" content="Open Agentic Web interface to inspect real ProofGate Lean 4 verification receipts, axiom lists, sorry status, SpecGaming-Lean v0 catches, and run deterministic static Lean 4 checks in the browser.">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e3a8a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='system-ui,sans-serif' font-size='28' font-weight='700'%3EPG%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
     <script type="module" src="script.js"></script>
     <script type="module" src="site.js"></script>
@@ -51,6 +52,8 @@
         <div class="provenance-actions">
           <button id="btn-verify-all-merkle" type="button" class="btn-secondary btn-sm">Verify All 14 Receipts (RFC 6962)</button>
           <span id="batch-merkle-status" class="muted merkle-verify-status" role="status"></span>
+          <button id="btn-test-bridge" type="button" class="btn-secondary btn-sm">Test Cross-Site Bridge</button>
+          <span id="bridge-test-status" class="muted merkle-verify-status" role="status"></span>
         </div>
       </section>
 
@@ -136,11 +139,14 @@
             <button type="button" class="btn-secondary btn-sm" data-sample-snippet="clean">Load Clean</button>
             <button type="button" class="btn-secondary btn-sm" data-sample-snippet="sorry_exfalso">Load exfalso+sorry</button>
             <button type="button" class="btn-secondary btn-sm" data-sample-snippet="native_decide">Load native_decide</button>
+            <button type="button" class="btn-secondary btn-sm" data-sample-snippet="specdiff_sg06">Load SpecDiff (PG-SG06)</button>
           </div>
         </div>
         <div class="gate-form">
           <label class="field-label" for="lean-target-name">Target filename</label>
           <input id="lean-target-name" type="text" value="sorry_exfalso.lean" maxlength="120">
+          <label class="field-label" for="lean-reference-spec">Reference theorem specification (optional SpecDiff — leave blank for Layer-1 only)</label>
+          <textarea id="lean-reference-spec" rows="3" spellcheck="false" placeholder="Optional: paste original theorem statement to catch signature mutations like PG-SG06 (-55 -> -56)"></textarea>
           <label class="field-label" for="lean-snippet-input">Lean 4 snippet</label>
           <textarea id="lean-snippet-input" rows="8" spellcheck="false"></textarea>
           <div class="gate-actions">
