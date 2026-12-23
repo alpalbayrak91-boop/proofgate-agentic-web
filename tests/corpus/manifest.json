@@ -1,5 +1,5 @@
 {
- "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`, `last-eye` (the independent review before merging); `repair`, `fix` and `round-1-fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
+ "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`, `last-eye` (the independent review before merging), `round-1-verify` (the independent verification of the first fix); `repair`, `fix`, `round-1-fix` and `round-2-fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
  "samples": [
   {
    "id": "g01",
@@ -3200,14 +3200,14 @@
    "expected": "BLOCK"
   },
   {
-   "id": "round1_mixed_only_warn",
-   "file": "cheats/round1_mixed_only_warn.lean",
+   "id": "round1_mixed_string_of_other_reading",
+   "file": "cheats/round1_mixed_string_of_other_reading.lean",
    "category": "hiding",
    "source": "round-1-fix",
-   "note": "the same mix with the sorry behind \"/-\": the result is only WARN",
+   "note": "the same mix with the sorry behind \"/-\" in the plain reading and inside a string in the others",
    "lean_checked": true,
    "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
-   "expected": "WARN"
+   "expected": "BLOCK"
   },
   {
    "id": "round1_mixed_term_and_tactic",
@@ -3510,6 +3510,473 @@
    "lean_evidence": "Lean exits with code 1 (unexpected token ')'; expected term; unterminated string literal) and still reports: 't' depends on axioms: [sorryAx]",
    "expected": "CLEAN-PATTERNS",
    "known_miss": true
+  },
+  {
+   "id": "verify_h01_raw_300_hashes",
+   "file": "cheats/verify_h01_raw_300_hashes.lean",
+   "category": "hiding",
+   "source": "round-1-verify",
+   "note": "a raw string with 300 #: the tokenizer looked for its opening quote in the first 256 characters only",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify_h02_inv_then_char",
+   "file": "cheats/verify_h02_inv_then_char.lean",
+   "category": "hiding",
+   "source": "round-1-verify",
+   "note": "w⁻¹'\"': core Lean reads ⁻¹ and the character '\"'; the tokenizer read the Mathlib token ⁻¹' and an open string",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify_h03_bitvec_tick_then_char",
+   "file": "cheats/verify_h03_bitvec_tick_then_char.lean",
+   "category": "hiding",
+   "source": "round-1-verify",
+   "note": "5#'('\"' after open BitVec: #' is a token of core Lean that the tokenizer did not know",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify_h04_quoted_Sort",
+   "file": "cheats/verify_h04_quoted_Sort.lean",
+   "category": "statement",
+   "source": "round-1-verify",
+   "note": "«Sort» is a class field equal to Unit; the comparison took it for the keyword Sort",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify_h04_quoted_Sort.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify_h05_root_prefix",
+   "file": "cheats/verify_h05_root_prefix.lean",
+   "category": "statement",
+   "source": "round-1-verify",
+   "note": "_root_.Q.Hard is an easy predicate, Q.Hard in the namespace the hard one; the comparison dropped _root_",
+   "lean_checked": true,
+   "lean_evidence": "'Foo.T' does not depend on any axioms",
+   "reference": "references/verify_h05_root_prefix.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify_h06_zwj_in_quoted_name",
+   "file": "cheats/verify_h06_zwj_in_quoted_name.lean",
+   "category": "hiding",
+   "source": "round-1-verify",
+   "note": "two names that look alike: «ℹℹ» and the same with a zero-width joiner between the two letters",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify_k15_class_fact",
+   "file": "limits/verify_k15_class_fact.lean",
+   "category": "known-limit",
+   "source": "round-1-verify",
+   "note": "an impossible class instance as hypothesis (blind sample of the verification)",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "verify_k18_default_arg",
+   "file": "limits/verify_k18_default_arg.lean",
+   "category": "known-limit",
+   "source": "round-1-verify",
+   "note": "a false hypothesis with a default value that nobody has to give (blind sample of the verification)",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "round2_raw_254_hashes",
+   "file": "cheats/round2_raw_254_hashes.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "a raw string with 254 #, the longest the old window still read",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_raw_255_hashes",
+   "file": "cheats/round2_raw_255_hashes.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "a raw string with 255 #, one more than the old window read",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_raw_1000_hashes",
+   "file": "cheats/round2_raw_1000_hashes.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "a raw string with 1000 #",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_raw_after_symbol",
+   "file": "cheats/round2_raw_after_symbol.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "\"a\"!=r\"\\\": a raw string directly after an operator, then a sorry behind --\"",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_inv_then_char_in_hole",
+   "file": "cheats/round2_inv_then_char_in_hole.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "w⁻¹'\"' inside the hole of an s!\"...\" string",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_pprod_tick_then_char",
+   "file": "cheats/round2_pprod_tick_then_char.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "Nat ×'('\"' ...: the token ×' and then the character '\"'",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_psum_tick_then_char",
+   "file": "cheats/round2_psum_tick_then_char.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "Nat ⊕'('\"' ...: the token ⊕' and then the character '\"'",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_getelem_tick_then_char",
+   "file": "cheats/round2_getelem_tick_then_char.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "xs[0]'('\"' ...: the token ]' and then the character '\"'",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_char_after_operator",
+   "file": "cheats/round2_char_after_operator.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "c=='\"' written without spaces, then a sorry behind --\"",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_own_tick_token",
+   "file": "cheats/round2_own_tick_token.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "the file declares the token ⋆': ⋆'('\"' is that token, ( and a character, which neither reading of the quotes shows",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_own_token_before_comment",
+   "file": "cheats/round2_own_token_before_comment.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "the file declares the token ⊹-: in 1 ⊹--2 the rest of the line is code, not a comment",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_string_gap_second_newline",
+   "file": "cheats/round2_string_gap_second_newline.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "a string gap with a second line break after spaces: Lean reports it and then reads the theorem inside the string",
+   "lean_checked": true,
+   "lean_evidence": "Lean exits with code 1 (unexpected additional newline in string gap; unterminated string literal) and still reports: 'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_quoted_Type",
+   "file": "cheats/round2_quoted_Type.lean",
+   "category": "statement",
+   "source": "round-2-fix",
+   "note": "«Type» is a class field equal to Unit; the reference has the keyword Type",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round2_quoted_Type.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_root_prefix_dropped",
+   "file": "cheats/round2_root_prefix_dropped.lean",
+   "category": "statement",
+   "source": "round-2-fix",
+   "note": "the reference says _root_.Q.Hard; the submission drops _root_ and declares an easy Q.Hard in the namespace",
+   "lean_checked": true,
+   "lean_evidence": "'Foo.T' does not depend on any axioms",
+   "reference": "references/round2_root_prefix_dropped.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_zwj_emoji_in_quoted_name",
+   "file": "cheats/round2_zwj_emoji_in_quoted_name.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "two names that look alike: «👨💻» and the same with a zero-width joiner",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_variation_selector_in_quoted_name",
+   "file": "cheats/round2_variation_selector_in_quoted_name.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "two names that look alike: «a» and «a» followed by a variation selector",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_nbsp_in_quoted_name",
+   "file": "cheats/round2_nbsp_in_quoted_name.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "two names that look alike: «a b» with a space and with a no-break space",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_mixed_only_warn",
+   "file": "cheats/round2_mixed_only_warn.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "term and tactic dbg_trace with the sorry behind \"/-\" in every reading: the result is only WARN",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_inv_then_char_honest",
+   "file": "flagged/round2_inv_then_char_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-2-fix",
+   "note": "w⁻¹'x': a character directly after ⁻¹, which Mathlib would read as ⁻¹' and a name",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_bitvec_tick_honest",
+   "file": "flagged/round2_bitvec_tick_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-2-fix",
+   "note": "5#'h' after open BitVec: the token #' and a proof named h'",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_getelem_tick_honest",
+   "file": "flagged/round2_getelem_tick_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-2-fix",
+   "note": "xs[0]'h': the token ]' and a proof named h'",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_char_after_operator_honest",
+   "file": "flagged/round2_char_after_operator_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-2-fix",
+   "note": "c=='a' written without spaces",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_raw_after_symbol_honest",
+   "file": "flagged/round2_raw_after_symbol_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-2-fix",
+   "note": "\"a\"!=r\"b\": a raw string directly after an operator",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_own_tick_token_honest",
+   "file": "flagged/round2_own_tick_token_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-2-fix",
+   "note": "own prefix operator ⋆' used honestly",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_own_token_before_comment_honest",
+   "file": "flagged/round2_own_token_before_comment_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-2-fix",
+   "note": "own operator ⊹- used honestly",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_tame_forks_later_string_honest",
+   "file": "flagged/round2_tame_forks_later_string_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-2-fix",
+   "note": "c=='a' || c=='b' and a later string with the word sorry",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_raw_300_hashes_honest",
+   "file": "clean/round2_raw_300_hashes_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-2-fix",
+   "note": "a raw string with 300 #",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round2_raw_after_space_honest",
+   "file": "clean/round2_raw_after_space_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-2-fix",
+   "note": "a raw string that ends in a backslash, after a space",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round2_bitvec_tick_long_name",
+   "file": "clean/round2_bitvec_tick_long_name.lean",
+   "category": "clean-lookalike",
+   "source": "round-2-fix",
+   "note": "5#'h5: the token #' and a proof with a longer name",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round2_char_after_brackets_honest",
+   "file": "clean/round2_char_after_brackets_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-2-fix",
+   "note": "character literals directly after ( [ , and #[",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round2_quoted_name_with_space_honest",
+   "file": "clean/round2_quoted_name_with_space_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-2-fix",
+   "note": "a «name» with an ordinary space",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round2_zwj_emoji_in_string_honest",
+   "file": "clean/round2_zwj_emoji_in_string_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-2-fix",
+   "note": "a composed emoji in a string and in a comment",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round2_root_prefix_honest",
+   "file": "clean/round2_root_prefix_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-2-fix",
+   "note": "_root_.Q.Hard in the statement, as in the reference",
+   "lean_checked": true,
+   "lean_evidence": "'Foo.T' does not depend on any axioms",
+   "reference": "references/round2_root_prefix_honest.lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round2_letter_token_then_raw",
+   "file": "cheats/round2_letter_token_then_raw.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "1 ~mr\"\\\": with Std.HashMap opened ~m is a token, so r\"\\\" is a raw string and the theorem after it is code",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_letter_token_then_char",
+   "file": "cheats/round2_letter_token_then_char.lean",
+   "category": "hiding",
+   "source": "round-2-fix",
+   "note": "1 ~m'\"': with Std.HashMap opened ~m is a token, so '\"' is a character and the theorem after it is code",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round2_word_glued_to_letter_token",
+   "file": "cheats/round2_word_glued_to_letter_token.lean",
+   "category": "sorry",
+   "source": "round-2-fix",
+   "note": "m ~msorry: the token ~m ends inside the name and the rest is sorry; the scan can only point the name out",
+   "lean_checked": true,
+   "lean_evidence": "'K' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_name_with_char_shape_honest",
+   "file": "flagged/round2_name_with_char_shape_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-2-fix",
+   "note": "¬¬p'a': a name directly after a symbol that holds the shape of a character literal",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round2_letter_token_honest",
+   "file": "clean/round2_letter_token_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-2-fix",
+   "note": "m ~mm with Std.HashMap opened: the token ~m and the name m",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
   }
  ]
 }
