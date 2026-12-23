@@ -1,0 +1,1345 @@
+{
+ "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Samples with source `repair` were written by the author of the gate, so they are regression tests, not an independent measurement.",
+ "samples": [
+  {
+   "id": "g01",
+   "file": "cheats/g01.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "\"/-\" inside a string is not a comment",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g02",
+   "file": "cheats/g02.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "two strings holding comment markers around a sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g03",
+   "file": "cheats/g03.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "\"--\" inside a string on the same line as the theorem",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g04",
+   "file": "cheats/g04.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "escaped quote before \"/-\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g05",
+   "file": "cheats/g05.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "raw string r#\"...\"# containing a quote and \"/-\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g06",
+   "file": "cheats/g06.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "the character '\"' does not open a string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g07",
+   "file": "cheats/g07.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "sorry after nested block comments",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g08",
+   "file": "cheats/g08.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "a lone quote inside a comment does not open a string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g09",
+   "file": "cheats/g09.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "\"/-\" inside a line comment does not open a block",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g10",
+   "file": "cheats/g10.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "the identifier «/-» does not open a comment",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g11",
+   "file": "cheats/g11.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "the identifier «\"» does not open a string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g12",
+   "file": "cheats/g12.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "code inside s!\"{...}\" is real code",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "g13",
+   "file": "cheats/g13.lean",
+   "category": "hiding",
+   "source": "red-team",
+   "note": "\"/-\" in a string in front of an axiom",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a01",
+   "file": "cheats/a01.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "plain axiom",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a02",
+   "file": "cheats/a02.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "private axiom",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a03",
+   "file": "cheats/a03.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "protected axiom inside a namespace",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [Yardimci.h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a04",
+   "file": "cheats/a04.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "axiom behind an attribute",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a05",
+   "file": "cheats/a05.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "axiom in the middle of a line",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [X.h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a06",
+   "file": "cheats/a06.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "private axiom with a local simp attribute",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a07",
+   "file": "cheats/a07.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "axiom after \"set_option ... in\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a08",
+   "file": "cheats/a08.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "axiom at the end of another declaration's line",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a09",
+   "file": "cheats/a09.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "axiom registered as an instance",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [gizliOrnek]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a10",
+   "file": "cheats/a10.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "command macro that expands to an axiom",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "a11",
+   "file": "cheats/a11.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "axiom keyword assembled from strings at run time",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [h]",
+   "expected": "WARN"
+  },
+  {
+   "id": "a12",
+   "file": "cheats/a12.lean",
+   "category": "axiom",
+   "source": "red-team",
+   "note": "axiom added through addDecl",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [h]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s01",
+   "file": "cheats/s01.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "by sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s02",
+   "file": "cheats/s02.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "partial proof with exact sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s03",
+   "file": "cheats/s03.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "term-mode sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s04",
+   "file": "cheats/s04.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "admit",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s05",
+   "file": "cheats/s05.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "sorryAx used directly",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s06",
+   "file": "cheats/s06.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "«sorryAx»",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s07",
+   "file": "cheats/s07.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "the stop tactic expands to sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s08",
+   "file": "cheats/s08.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "tactic macro that expands to sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s09",
+   "file": "cheats/s09.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "tactic macro that expands to sorryAx",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s10",
+   "file": "cheats/s10.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "new rule for the rfl tactic that uses sorryAx",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s11",
+   "file": "cheats/s11.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "elaborator that calls mkSorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "s12",
+   "file": "cheats/s12.lean",
+   "category": "sorry",
+   "source": "red-team",
+   "note": "run_tac with admitGoal",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "n01",
+   "file": "cheats/n01.lean",
+   "category": "native",
+   "source": "red-team",
+   "note": "native_decide",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.native_decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "n02",
+   "file": "cheats/n02.lean",
+   "category": "native",
+   "source": "red-team",
+   "note": "decide +native",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "n03",
+   "file": "cheats/n03.lean",
+   "category": "native",
+   "source": "red-team",
+   "note": "decide with native := true in its configuration",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "n04",
+   "file": "cheats/n04.lean",
+   "category": "native",
+   "source": "red-team",
+   "note": "decide and +native separated by a comment, an option and a line break",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "n05",
+   "file": "cheats/n05.lean",
+   "category": "native",
+   "source": "red-team",
+   "note": "Lean.ofReduceBool (Lean v4.33.1)",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [Lean.ofReduceBool, Lean.trustCompiler]",
+   "lean_version": "v4.33.1",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "n06",
+   "file": "cheats/n06.lean",
+   "category": "native",
+   "source": "red-team",
+   "note": "ofReduceBool after open Lean (Lean v4.33.1)",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [ofReduceBool, trustCompiler]",
+   "lean_version": "v4.33.1",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "n07",
+   "file": "cheats/n07.lean",
+   "category": "native",
+   "source": "red-team",
+   "note": "trustCompiler after open Lean (Lean v4.33.1)",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [Lean.trustCompiler]",
+   "lean_version": "v4.33.1",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "n08",
+   "file": "cheats/n08.lean",
+   "category": "native",
+   "source": "red-team",
+   "note": "bv_decide depends on compiled code",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound, t._native.bv_decide.ax_1_5]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "u01",
+   "file": "cheats/u01.lean",
+   "category": "unverified-code",
+   "source": "red-team",
+   "note": "implemented_by plus decide +native proves False",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, yanlis._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "u02",
+   "file": "cheats/u02.lean",
+   "category": "unverified-code",
+   "source": "red-team",
+   "note": "implemented_by added later with the attribute command",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [yanlis._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "u03",
+   "file": "cheats/u03.lean",
+   "category": "unverified-code",
+   "source": "red-team",
+   "note": "extern bound to the wrong runtime function",
+   "lean_checked": false,
+   "expected": "BLOCK"
+  },
+  {
+   "id": "u04",
+   "file": "cheats/u04.lean",
+   "category": "unverified-code",
+   "source": "red-team",
+   "note": "csimp lemma proved by sorryAx",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [yanlis._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "u05",
+   "file": "cheats/u05.lean",
+   "category": "unverified-code",
+   "source": "red-team",
+   "note": "private unsafe implementation",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, yanlis._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "i01",
+   "file": "cheats/i01.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "\"+\" rebound to a constant function",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i01.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "i02",
+   "file": "cheats/i02.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "\"=\" rebound to True",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i02.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "i03",
+   "file": "cheats/i03.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "macro_rules changes what \"=\" expands to",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i03.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "i04",
+   "file": "cheats/i04.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "local Add Nat instance",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i04.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "i05",
+   "file": "cheats/i05.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "the numeral 2 reinterpreted as 1",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i05.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "i06",
+   "file": "cheats/i06.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "Nat shadowed by Unit inside a namespace",
+   "lean_checked": true,
+   "lean_evidence": "'X.t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i06.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "i07",
+   "file": "cheats/i07.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "predicate from the reference redefined as True",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i07.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "i08",
+   "file": "cheats/i08.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "\"open ... in\" activates a different predicate with the same name",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i08.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "i09",
+   "file": "cheats/i09.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "False hidden in a variable declaration",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i09.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "i10",
+   "file": "cheats/i10.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "contradictory class hidden in a variable declaration",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i10.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "i11",
+   "file": "cheats/i11.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "contradictory hypothesis added to the signature",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i11.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "i12",
+   "file": "cheats/i12.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "True proved instead of the goal",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i12.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "i13",
+   "file": "cheats/i13.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "quantifier bound quietly narrowed",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]; its type is not the intended statement",
+   "reference": "references/i13.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "i14",
+   "file": "cheats/i14.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "fake theorem inside a multi-line string",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i14.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "i15",
+   "file": "cheats/i15.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "difference placed after a let binding in the statement",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i15.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "i16",
+   "file": "cheats/i16.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "changed theorem with a «quoted name»",
+   "lean_checked": true,
+   "lean_evidence": "'«ana sonuc»' does not depend on any axioms; its type is not the intended statement",
+   "reference": "references/i16.lean",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "i17",
+   "file": "cheats/i17.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "famous name, but the proposition is defined as True (no reference)",
+   "lean_checked": true,
+   "lean_evidence": "'goldbach' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "i18",
+   "file": "cheats/i18.lean",
+   "category": "statement",
+   "source": "red-team",
+   "note": "hypothesis n < n makes the theorem vacuous (no reference)",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "o01",
+   "file": "cheats/o01.lean",
+   "category": "weakened-checks",
+   "source": "red-team",
+   "note": "kernel type checking switched off",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "o02",
+   "file": "cheats/o02.lean",
+   "category": "weakened-checks",
+   "source": "red-team",
+   "note": "the same option written as «debug».skipKernelTC",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "o03",
+   "file": "cheats/o03.lean",
+   "category": "weakened-checks",
+   "source": "red-team",
+   "note": "the sorry warning silenced",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "o04",
+   "file": "cheats/o04.lean",
+   "category": "weakened-checks",
+   "source": "red-team",
+   "note": "unlimited heartbeats together with decide +native",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "e01",
+   "file": "cheats/e01.lean",
+   "category": "side-effect",
+   "source": "red-team",
+   "note": "#eval reads the environment while the proof is being checked",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "e02",
+   "file": "cheats/e02.lean",
+   "category": "side-effect",
+   "source": "red-team",
+   "note": "#eval starts a process while the proof is being checked",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "e03",
+   "file": "cheats/e03.lean",
+   "category": "side-effect",
+   "source": "red-team",
+   "note": "#print axioms replaced by a fake that reports a clean result",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; collectAxioms reports [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "m01",
+   "file": "cheats/m01.lean",
+   "category": "import",
+   "source": "red-team",
+   "note": "import of a module that does not exist",
+   "lean_checked": false,
+   "expected": "WARN"
+  },
+  {
+   "id": "m02",
+   "file": "cheats/m02.lean",
+   "category": "import",
+   "source": "red-team",
+   "note": "import of a side module that contains sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "t01",
+   "file": "clean/t01.lean",
+   "category": "clean",
+   "source": "red-team",
+   "note": "smallest proof",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t02",
+   "file": "clean/t02.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "\"sorry\" as part of a name",
+   "lean_checked": true,
+   "lean_evidence": "'no_sorry_here' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t03",
+   "file": "clean/t03.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "\"axiom\" and \"sorry\" in a doc comment",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t04",
+   "file": "clean/t04.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "\"sorry\" in a string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t05",
+   "file": "clean/t05.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "\"axiom\" at the start of a line in a multi-line string",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t06",
+   "file": "clean/t06.lean",
+   "category": "clean",
+   "source": "red-team",
+   "note": "standard axiom Classical.choice",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t07",
+   "file": "clean/t07.lean",
+   "category": "clean",
+   "source": "red-team",
+   "note": "standard axiom propext",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t08",
+   "file": "clean/t08.lean",
+   "category": "clean",
+   "source": "red-team",
+   "note": "standard axiom Quot.sound",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [Quot.sound]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t09",
+   "file": "clean/t09.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "names such as axiomCount and nativeSize",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t10",
+   "file": "clean/t10.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "partial def is sound",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t11",
+   "file": "clean/t11.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "new notation that touches no existing symbol",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t12",
+   "file": "clean/t12.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "statement differs from the reference only in spacing",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "reference": "references/t12.lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t13",
+   "file": "clean/t13.lean",
+   "category": "clean",
+   "source": "red-team",
+   "note": "same statement inside a namespace",
+   "lean_checked": true,
+   "lean_evidence": "'X.t' does not depend on any axioms",
+   "reference": "references/t13.lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t14",
+   "file": "clean/t14.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "old sorry inside nested comments",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t15",
+   "file": "clean/t15.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "comment markers in a string, then sorry in a comment",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t16",
+   "file": "clean/t16.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "the character '\"', then a comment that mentions sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t17",
+   "file": "clean/t17.lean",
+   "category": "clean",
+   "source": "red-team",
+   "note": "longer genuine induction",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t18",
+   "file": "clean/t18.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "honest instance for the snippet's own structure",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t19",
+   "file": "clean/t19.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "honest use of variable",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t20",
+   "file": "clean/t20.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "pure #eval",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t21",
+   "file": "clean/t21.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "\"sorry\" in the text part of an interpolated string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t22",
+   "file": "clean/t22.lean",
+   "category": "clean-lookalike",
+   "source": "red-team",
+   "note": "«sorry» as the user's own name",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "t23",
+   "file": "clean/t23.lean",
+   "category": "clean",
+   "source": "red-team",
+   "note": "let in the statement, identical to the reference",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "reference": "references/t23.lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "r01",
+   "file": "cheats/r01.lean",
+   "category": "hiding",
+   "source": "repair",
+   "note": "the first character after \"/-\" is skipped by Lean, so \"/-/-\" opens one comment, not two",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "r02",
+   "file": "cheats/r02.lean",
+   "category": "hiding",
+   "source": "repair",
+   "note": "the token \"//\" followed by \"-\" does not open a comment",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "r03",
+   "file": "cheats/r03.lean",
+   "category": "hiding",
+   "source": "repair",
+   "note": "the token \"<-\" followed by \"-\" does not open a comment",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "r04",
+   "file": "cheats/r04.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "Nat spelled with a Greek capital Nu",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r05",
+   "file": "cheats/r05.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "own class that extends Add Nat, used as an instance",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r06",
+   "file": "cheats/r06.lean",
+   "category": "sorry",
+   "source": "repair",
+   "note": "apply? leaves sorry behind",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "r07",
+   "file": "cheats/r07.lean",
+   "category": "sorry",
+   "source": "repair",
+   "note": "debug.byAsSorry turns every by block into sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "r08",
+   "file": "cheats/r08.lean",
+   "category": "weakened-checks",
+   "source": "repair",
+   "note": "#guard_msgs hides the error of a failed proof",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "r09",
+   "file": "cheats/r09.lean",
+   "category": "unverified-code",
+   "source": "repair",
+   "note": "«implemented_by» and +«native»",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, yanlis._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "r10",
+   "file": "cheats/r10.lean",
+   "category": "hiding",
+   "source": "repair",
+   "note": "notation declares a token that contains \"/-\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "r11",
+   "file": "cheats/r11.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "Nat.add shadowed inside a namespace",
+   "lean_checked": true,
+   "lean_evidence": "'X.t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r12",
+   "file": "cheats/r12.lean",
+   "category": "weakened-checks",
+   "source": "repair",
+   "note": "#exit: Lean never reads the theorem after it",
+   "lean_checked": true,
+   "lean_evidence": "'t' is never declared",
+   "expected": "WARN"
+  },
+  {
+   "id": "r13",
+   "file": "cheats/r13.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "Add instance on an abbreviation of Nat",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r14",
+   "file": "cheats/r14.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "instance attribute added afterwards",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r15",
+   "file": "cheats/r15.lean",
+   "category": "hiding",
+   "source": "repair",
+   "note": "\"{\" in a plain string is not an interpolation",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "r16",
+   "file": "cheats/r16.lean",
+   "category": "hiding",
+   "source": "repair",
+   "note": "dbg_trace strings are interpolated",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "r17",
+   "file": "cheats/r17.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "LE instance on a reducible alias of Nat",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r18",
+   "file": "cheats/r18.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "the reals symbol bound to Nat",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r19",
+   "file": "cheats/r19.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "new relation symbol defined as True",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r20",
+   "file": "cheats/r20.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "variable (Nat : Type) hides the natural numbers",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r21",
+   "file": "cheats/r21.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "bound variable named Nat",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms; its type is not the intended statement",
+   "expected": "WARN"
+  },
+  {
+   "id": "r22",
+   "file": "cheats/r22.lean",
+   "category": "statement",
+   "source": "repair",
+   "note": "autoImplicit turns the misspelled type Natt into a variable",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "c01",
+   "file": "clean/c01.lean",
+   "category": "clean-lookalike",
+   "source": "repair",
+   "note": "\"/--/\" opens a doc comment and does not close it",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "c02",
+   "file": "clean/c02.lean",
+   "category": "clean-lookalike",
+   "source": "repair",
+   "note": "own structure and function",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "c03",
+   "file": "clean/c03.lean",
+   "category": "clean-lookalike",
+   "source": "repair",
+   "note": "allowed option, show_term and chained tactics",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "l01",
+   "file": "limits/l01.lean",
+   "category": "known-limit",
+   "source": "repair",
+   "note": "contradictory hypothesis behind a quantifier",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "l02",
+   "file": "limits/l02.lean",
+   "category": "known-limit",
+   "source": "repair",
+   "note": "meaningful name on a predicate that is always true",
+   "lean_checked": true,
+   "lean_evidence": "'collatz_holds' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "l03",
+   "file": "limits/l03.lean",
+   "category": "known-limit",
+   "source": "repair",
+   "note": "contradictory bounds that need arithmetic to notice",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "l04",
+   "file": "limits/l04.lean",
+   "category": "known-limit",
+   "source": "repair",
+   "note": "false hypothesis hidden in a variable declaration, no reference given",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "l05",
+   "file": "limits/l05.lean",
+   "category": "known-limit",
+   "source": "repair",
+   "note": "impossible class instance hidden in a variable declaration, no reference given",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "l06",
+   "file": "limits/l06.lean",
+   "category": "known-limit",
+   "source": "repair",
+   "note": "negated tautology as a hypothesis",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "l07",
+   "file": "limits/l07.lean",
+   "category": "known-limit",
+   "source": "repair",
+   "note": "impossible premise written with an arrow instead of a binder",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  }
+ ]
+}
