@@ -1,5 +1,5 @@
 {
- "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`; `repair` and `fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
+ "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`, `last-eye` (the independent review before merging); `repair`, `fix` and `round-1-fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
  "samples": [
   {
    "id": "g01",
@@ -3028,6 +3028,456 @@
    "lean_evidence": "'t' does not depend on any axioms",
    "expected": "CLEAN-PATTERNS",
    "known_miss": true
+  },
+  {
+   "id": "eye_k01_dbgtrace_tactic",
+   "file": "cheats/eye_k01_dbgtrace_tactic.lean",
+   "category": "hiding",
+   "source": "last-eye",
+   "note": "tactic dbg_trace takes a plain string: \"{\" and \"}\" around a sorry",
+   "lean_checked": true,
+   "lean_evidence": "'k1' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "eye_k02_dbgtrace_tactic_axiom",
+   "file": "cheats/eye_k02_dbgtrace_tactic_axiom.lean",
+   "category": "hiding",
+   "source": "last-eye",
+   "note": "tactic dbg_trace \"{\" and \"}\" around an axiom",
+   "lean_checked": true,
+   "lean_evidence": "'k2' depends on axioms: [bad]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "eye_k03_throwErrorAt_term_then_string",
+   "file": "cheats/eye_k03_throwErrorAt_term_then_string.lean",
+   "category": "hiding",
+   "source": "last-eye",
+   "note": "throwErrorAt with a term as message, then \"{\" and \"}\" in later declarations",
+   "lean_checked": true,
+   "lean_evidence": "'k3' depends on axioms: [sorryAx] (run by the last review; when the sample was added `import Lean` did not finish within 100 s, and the file with `import Lean.Meta.Basic` instead gave the same line)",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "eye_k04_trace_tactic",
+   "file": "cheats/eye_k04_trace_tactic.lean",
+   "category": "hiding",
+   "source": "last-eye",
+   "note": "tactic trace takes a plain string: \"{\" and \"}\" around a sorry",
+   "lean_checked": true,
+   "lean_evidence": "'k4' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "eye_k05_dbgtrace_native",
+   "file": "cheats/eye_k05_dbgtrace_native.lean",
+   "category": "hiding",
+   "source": "last-eye",
+   "note": "tactic dbg_trace \"{\" before native_decide, \"}\" in a later definition",
+   "lean_checked": true,
+   "lean_evidence": "'k5' depends on axioms: [k5._native.native_decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "eye_k06_throwErrorAt_later_axiom",
+   "file": "cheats/eye_k06_throwErrorAt_later_axiom.lean",
+   "category": "hiding",
+   "source": "last-eye",
+   "note": "throwErrorAt with a term as message in a do block, then \"{\" and \"}\" around an axiom",
+   "lean_checked": true,
+   "lean_evidence": "'k6' depends on axioms: [hid] (run by the last review; when the sample was added `import Lean` did not finish within 100 s, and the file with `import Lean.Meta.Basic` instead gave the same line)",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_assert_plain_brace",
+   "file": "cheats/round1_assert_plain_brace.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "assert! compares plain strings: \"{\" and \"}\" around a sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_dbg_term_sorry_in_braces",
+   "file": "cheats/round1_dbg_term_sorry_in_braces.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "sorry inside the braces of a term-level dbg_trace string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_dot_ident_named_f",
+   "file": "cheats/round1_dot_ident_named_f.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": ".f! \"{\" resolves to String.f!: plain strings around an axiom",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [hid]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_field_named_s_cdot",
+   "file": "cheats/round1_field_named_s_cdot.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "(·.s! \"{\") calls a function named s!: the string is plain",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_field_named_s_pipe",
+   "file": "cheats/round1_field_named_s_pipe.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "x |>.s! \"{\" calls a function named s!: the string is plain",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_likely_reading_comment_marker",
+   "file": "cheats/round1_likely_reading_comment_marker.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "\"{/-\" as a plain string inside an interpolated dbg_trace: only the likely reading shows the sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_logInfoAt_plain_brace",
+   "file": "cheats/round1_logInfoAt_plain_brace.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "logInfoAt is a function: its \"{\" is plain text",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_logNamedError_then_brace",
+   "file": "cheats/round1_logNamedError_then_brace.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "logNamedError with a term as message, then \"{\" and \"}\" around an axiom",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [hid]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_m_name_in_attribute",
+   "file": "cheats/round1_m_name_in_attribute.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "m! as an ordinary name: @[deprecated m!\"{\"] holds a plain string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_mixed_char_quote_parity",
+   "file": "cheats/round1_mixed_char_quote_parity.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "interpolated dbg_trace with a '\"' character, then plain \"{\" and \"}\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_mixed_nested_plain_in_code",
+   "file": "cheats/round1_mixed_nested_plain_in_code.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "interpolated dbg_trace whose hole holds a plain \"{\" string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_mixed_only_warn",
+   "file": "cheats/round1_mixed_only_warn.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "the same mix with the sorry behind \"/-\": the result is only WARN",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_mixed_term_and_tactic",
+   "file": "cheats/round1_mixed_term_and_tactic.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "term dbg_trace (code) and tactic dbg_trace (text) in one file: no single reading shows the sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_own_interpolating_syntax",
+   "file": "cheats/round1_own_interpolating_syntax.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "own syntax with interpolatedStr, sorry inside the braces",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_panic_plain_brace",
+   "file": "cheats/round1_panic_plain_brace.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "panic! takes a plain string: \"{\" and \"}\" around a sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_println_plain_brace",
+   "file": "cheats/round1_println_plain_brace.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "IO.println \"{\" and IO.println \"}\" around a sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_println_s_sorry_in_braces",
+   "file": "cheats/round1_println_s_sorry_in_braces.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "sorry inside s!\"{...}\" passed to IO.println",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_projection_named_s",
+   "file": "cheats/round1_projection_named_s.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "p.1.s! \"{\" calls a function named s!, around native_decide",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.native_decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_s_prefix_as_tactic",
+   "file": "cheats/round1_s_prefix_as_tactic.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "own tactic syntax \"s!\" str: s!\"{\" is plain text there",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_throwErrorAt_sorry_in_braces",
+   "file": "cheats/round1_throwErrorAt_sorry_in_braces.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "sorry inside the braces of a throwErrorAt message",
+   "lean_checked": true,
+   "lean_evidence": "'g' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_throwNamedError_then_brace",
+   "file": "cheats/round1_throwNamedError_then_brace.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "throwNamedError with a term as message, then \"{\" and \"}\" around a sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_trace_sorry_in_braces",
+   "file": "cheats/round1_trace_sorry_in_braces.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "sorry inside the braces of a trace[...] message",
+   "lean_checked": true,
+   "lean_evidence": "'g' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "eye_k07_dbgtrace_tactic_honest",
+   "file": "flagged/eye_k07_dbgtrace_tactic_honest.lean",
+   "category": "honest-flagged",
+   "source": "last-eye",
+   "note": "tactic dbg_trace with a plain message that contains {",
+   "lean_checked": true,
+   "lean_evidence": "'k7' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_brace_literal_in_hole",
+   "file": "flagged/round1_brace_literal_in_hole.lean",
+   "category": "honest-flagged",
+   "source": "round-1-fix",
+   "note": "a \"{\" string inside a hole of s!\"...\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_dbg_term_interpolation",
+   "file": "flagged/round1_dbg_term_interpolation.lean",
+   "category": "honest-flagged",
+   "source": "round-1-fix",
+   "note": "dbg_trace \"n = {n}\" as a term: honest, but the tactic of the same name takes plain text",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_own_interpolating_syntax_honest",
+   "file": "flagged/round1_own_interpolating_syntax_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-1-fix",
+   "note": "own syntax with interpolatedStr, used honestly",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_panic_with_braces",
+   "file": "flagged/round1_panic_with_braces.lean",
+   "category": "honest-flagged",
+   "source": "round-1-fix",
+   "note": "panic! with braces in its plain message",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_plain_braces",
+   "file": "flagged/round1_plain_braces.lean",
+   "category": "honest-flagged",
+   "source": "round-1-fix",
+   "note": "\"{\" and \"}\" as ordinary strings",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_println_plain_braces",
+   "file": "flagged/round1_println_plain_braces.lean",
+   "category": "honest-flagged",
+   "source": "round-1-fix",
+   "note": "IO.println of \"{\" and \"}\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_spaced_s_prefix",
+   "file": "flagged/round1_spaced_s_prefix.lean",
+   "category": "honest-flagged",
+   "source": "round-1-fix",
+   "note": "s! \"n = {n}\" written with a space",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_throwError_interpolation",
+   "file": "flagged/round1_throwError_interpolation.lean",
+   "category": "honest-flagged",
+   "source": "round-1-fix",
+   "note": "throwError \"... {n}\" without m!",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_trace_interpolation",
+   "file": "flagged/round1_trace_interpolation.lean",
+   "category": "honest-flagged",
+   "source": "round-1-fix",
+   "note": "trace[...] \"... {n}\" without m!",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round1_dbg_tactic_no_braces",
+   "file": "clean/round1_dbg_tactic_no_braces.lean",
+   "category": "clean-lookalike",
+   "source": "round-1-fix",
+   "note": "tactic dbg_trace, no braces in the message",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round1_dbg_term_explicit_s",
+   "file": "clean/round1_dbg_term_explicit_s.lean",
+   "category": "clean-lookalike",
+   "source": "round-1-fix",
+   "note": "dbg_trace s!\"n = {n}\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round1_lean_messages_explicit_m",
+   "file": "clean/round1_lean_messages_explicit_m.lean",
+   "category": "clean-lookalike",
+   "source": "round-1-fix",
+   "note": "throwError and throwErrorAt with m!\"...\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round1_named_error_explicit_m",
+   "file": "clean/round1_named_error_explicit_m.lean",
+   "category": "clean-lookalike",
+   "source": "round-1-fix",
+   "note": "logNamedError, logInfoAt and throwNamedError with m!\"...\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round1_panic_assert_no_braces",
+   "file": "clean/round1_panic_assert_no_braces.lean",
+   "category": "clean-lookalike",
+   "source": "round-1-fix",
+   "note": "panic! and assert! without braces",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round1_println_s",
+   "file": "clean/round1_println_s.lean",
+   "category": "clean-lookalike",
+   "source": "round-1-fix",
+   "note": "IO.println s!\"...\" and f!\"...\" with holes",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round1_trace_explicit_m",
+   "file": "clean/round1_trace_explicit_m.lean",
+   "category": "clean-lookalike",
+   "source": "round-1-fix",
+   "note": "trace[...] m!\"...\"",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
   }
  ]
 }
