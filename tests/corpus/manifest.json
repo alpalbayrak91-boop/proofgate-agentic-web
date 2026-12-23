@@ -3478,6 +3478,38 @@
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
    "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round1_invalid_escape",
+   "file": "cheats/round1_invalid_escape.lean",
+   "category": "hiding",
+   "source": "round-1-fix",
+   "note": "an invalid escape: Lean reports it and then reads the theorem inside the string",
+   "lean_checked": true,
+   "lean_evidence": "Lean exits with code 1 (invalid escape sequence; unterminated string literal) and still reports: 't' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round1_syntax_error_in_attribute",
+   "file": "limits/round1_syntax_error_in_attribute.lean",
+   "category": "known-limit",
+   "source": "round-1-fix",
+   "note": "a syntax error before s!\"{\": Lean reports it, skips to the next command and checks the theorem that the gate reads as a string",
+   "lean_checked": true,
+   "lean_evidence": "Lean exits with code 1 (unexpected token 's!'; expected ']') and still reports: 't' depends on axioms: [sorryAx]",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "round1_syntax_error_in_hole",
+   "file": "limits/round1_syntax_error_in_hole.lean",
+   "category": "known-limit",
+   "source": "round-1-fix",
+   "note": "a syntax error inside {...}: Lean reports it and from there on reads the next string as code",
+   "lean_checked": true,
+   "lean_evidence": "Lean exits with code 1 (unexpected token ')'; expected term; unterminated string literal) and still reports: 't' depends on axioms: [sorryAx]",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   }
  ]
 }
