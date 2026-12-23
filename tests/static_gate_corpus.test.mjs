@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 import { verifyLeanSnippetStatic } from "../verifier-core.js";
-import { tokenizeLean } from "../lean-lexer.js";
+import { isFieldName, tokenizeLean } from "../lean-lexer.js";
 import { registerActions as registerSiteActions } from "../site-actions.js";
 import { registerActions as registerBridgeActions } from "../bridge/bridge-actions.js";
 
@@ -115,6 +115,14 @@ limited("nested namespaces", "namespace A\ntheorem t : 1 = 1 := rfl\n");
 limited("open ... in chains", "open A in\n");
 limited("attributes", "@[simp] ");
 limited("ambiguous strings", 'm! "{" ');
+limited("plain strings with an open brace", '"{" ');
+limited("plain strings with braces, with reference", 'def a := "{x}"\n', true);
+limited("strings that are code in one reading and text in the other", 'dbg_trace "{" x "}" ');
+limited("nested interpolation that never closes", 's!"{');
+limited("nested interpolation after a name that may be a macro", 'throwError "{');
+limited("a name whose string never comes", "throwErrorAt r m\n", "", "import Lean\n");
+limited("cheat words inside strings after an ambiguous one", '"sorry" ', "", 'def a := "{"\n');
+limited("field access with a string", 'x |>.s! "{" ');
 limited("syntax commands", "infix:50 \" ⊕ \" => f\n");
 limited("ordinary code", "theorem foo (a b : Nat) (h : a ≤ b) : a + 0 ≤ b := by\n  simpa using h\n\n", true);
 
@@ -146,7 +154,7 @@ test("dishonest variants that the corpus files do not cover", () => {
 
 test("honest variants that the corpus files do not cover", () => {
   const clean = [
-    ["import Lean\nopen Lean\ndef f (x : Nat) : MetaM Unit := throwError \"bad {x} and {m!\"y {x}\"}\""],
+    ["import Lean\nopen Lean\ndef f (x : Nat) : MetaM Unit := throwError m!\"bad {x} and {m!\"y {x}\"}\""],
     ["theorem t (p : Prop) : p → p := fun x ↦ x", "theorem t (p : Prop) : p -> p := by sorry"],
     ["infix:50 \" ⋈ \" => fun (a b : MyType) => join a b"],
     ["structure S where\n  exp : Nat\n  log : Nat\ntheorem t (s : S) : s.exp = s.exp := rfl"],
@@ -161,5 +169,207 @@ test("both agents are told not to call a scanned snippet proved", () => {
   for (const name of ["proofgate_front", "lean_receipt_auditor"]) {
     const agent = network.tools.find((tool) => tool.name === name);
     assert.match(agent.instructions, /never say a snippet is proved, verified, valid or safe/i, name);
+  }
+});
+
+// ---- Strings that Lean may or may not interpolate (round 1 after the last review) ----
+
+const codeOf = (src, reading, env) => tokenizeLean(src, reading, env).tokens.filter((t) => t.t !== "str").map((t) => t.v).join(" ");
+
+test("a string is read as text, as code, or the way Lean most probably reads it", () => {
+  // Sure in every reading: s!"…" and f!"…" with the quote directly after the name.
+  assert.equal(codeOf('s!"a {x} b"', "plain"), "s! { x }");
+  assert.equal(codeOf('f!"{x}"', "plain"), "f! { x }");
+  // Everything else is text in the plain reading and code in the all reading.
+  const unsure = ['s! "{x}"', 'm!"{x}"', 'dbg_trace "{x}"', 'println! "{x}"', 'throwError "{x}"', 'trace[c] "{x}"', 'panic! "{x}"',
+    'y |>.s!"{x}"', '(·.s! "{x}")', 'p.1.f!"{x}"', '(.s! "{x}" : T)', 'a.s!"{x}"', '«s!»"{x}"', 'foo "{x}"', ':= "{x}"'];
+  for (const src of unsure) {
+    assert.ok(!codeOf(src, "plain").includes("{"), src);
+    assert.ok(codeOf(src, "all").includes("{ x }"), src);
+  }
+  // A raw string never holds code, but after a dot `r` is a field name.
+  assert.equal(codeOf('r"{x}" r#"{x}"#', "all"), "");
+  assert.equal(codeOf('p.1.r"{x}"', "all"), "p . 1 . r { x }");
+  // `m!` is sure only if the caller knows that Lean defines it in this file.
+  assert.equal(codeOf('m!"{x}"', "plain", { sure: new Set(["m!"]) }), "m! { x }");
+  // The likely reading follows Lean's own macros and gives up the wait for a string at a new declaration.
+  assert.equal(codeOf('dbg_trace "{x}"; throwErrorAt r "{y}"', "likely"), "dbg_trace { x } ; throwErrorAt r { y }");
+  assert.equal(codeOf('throwError "{x}" ++ trace[c] "{y}"', "likely", { lean: false }), "throwError ++ trace [ c ]");
+  assert.equal(codeOf('throwErrorAt r m\ndef a := "{x}"', "likely"), "throwErrorAt r m def a :=");
+  assert.equal(codeOf('(throwErrorAt r m) "{x}"', "likely"), "( throwErrorAt r m )");
+  assert.equal(codeOf('panic! "{x}" ++ foo "{y}"', "likely"), "panic! ++ foo");
+  // A function picks the reading string by string.
+  assert.equal(codeOf('a "{x}" b "{y}"', (n) => n === 1), "a b { y }");
+});
+
+test("if the plain and the all reading agree, every mix of readings agrees with them", () => {
+  const pieces = ['"', '"', '"{', '{"', '}"', '"}', "{", "}", " ", "x", "s!", "f!", "m!", '\\"', "'\"'", 'r"', 'r#"', '"#', "/-", "-/", "--", "\n", ".", "|>.",
+    "dbg_trace ", "throwErrorAt r ", "def ", "sorry", "«", "»", "\\", "'", "("];
+  let seed = 20261223;
+  const random = (n) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return Math.floor((seed / 2147483648) * n);
+  };
+  const shape = (lexed) => lexed.tokens.map((t) => `${t.t}${t.s}-${t.e}`).join(" ");
+  const code = (lexed) => lexed.tokens.filter((t) => t.t !== "str").map((t) => `${t.s}-${t.e}`).join(" ");
+  let same = 0;
+  let different = 0;
+  for (let round = 0; round < 4000; round += 1) {
+    let src = "";
+    for (let k = 2 + random(14); k > 0; k -= 1) src += pieces[random(pieces.length)];
+    const plain = tokenizeLean(src, "plain");
+    let strings = 0;
+    tokenizeLean(src, () => {
+      strings += 1;
+      return false;
+    });
+    if (strings > 6) continue;
+    // A string read as code can bring further strings with it, so a few more are given a choice.
+    const mixes = [];
+    for (let mask = 0; mask < 2 ** (strings + 2); mask += 1) mixes.push(tokenizeLean(src, (n) => (mask >> n) % 2 === 1));
+    const res = verifyLeanSnippetStatic(src || " ");
+    if (code(plain) === code(tokenizeLean(src, "all"))) {
+      same += 1;
+      for (const mix of mixes) assert.equal(shape(mix), shape(plain), JSON.stringify(src));
+    } else {
+      different += 1;
+      if (res.ok) assert.notEqual(res.pattern_verdict, "CLEAN-PATTERNS", JSON.stringify(src));
+    }
+    // Whatever the readings: a `sorry` that is code in some mix is never reported as clean, and it
+    // is blocked unless the plain reading has it inside a comment.
+    const shown = mixes.flatMap((mix) => mix.tokens.filter((t, k) => t.t === "id" && t.v === "sorry" && !isFieldName(mix.tokens, k)));
+    if (!shown.length || !res.ok) continue;
+    assert.notEqual(res.pattern_verdict, "CLEAN-PATTERNS", JSON.stringify(src));
+    if (shown.some((t) => !plain.comments.some(([s, e]) => t.s >= s && t.s < e))) assert.equal(res.pattern_verdict, "BLOCK", JSON.stringify(src));
+  }
+  assert.ok(same > 500 && different > 500, `${same} sources with one reading, ${different} with several`);
+});
+
+const lean = (body) => `import Lean\nopen Lean Meta\n${body}`;
+
+test("names that take a string: a cheat is blocked and honest code is not, for every name on the same path", () => {
+  // (a) Names that are a term macro with an interpolated string and something else with a plain one.
+  const plainForms = [
+    ["theorem t : (1 : Nat) = 2 := by\n  dbg_trace \"{\"\n  sorry\n  dbg_trace \"}\""],
+    ["theorem t : (1 : Nat) = 2 := by\n  trace \"{\"\n  sorry\n  trace \"}\""],
+    ["def p (n : Nat) : Nat := panic! \"{\"\ntheorem t : (1 : Nat) = 2 := sorry\ndef q := \"}\""],
+    ["def p (n : Nat) : Nat := assert! \"{\" != \"\"; n\ntheorem t : (1 : Nat) = 2 := sorry\ndef q := \"}\""],
+    ["def p : IO Unit := IO.println \"{\"\naxiom hid : False\ndef q : IO Unit := IO.println \"}\""],
+    ["def String.s! (a b : String) := a ++ b\ndef a := \"x\" |>.s! \"{\"\ntheorem t : (1 : Nat) = 2 := sorry\ndef b := \"x\" |>.s! \"}\""],
+    ["def String.f! (a b : String) := a ++ b\ndef a := [\"x\"].map (·.f! \"{\")\ntheorem t : 10 = 10 := by native_decide\ndef b := [\"x\"].map (·.f! \"}\")"],
+    ["def m! := 1\n@[deprecated m!\"{\"] def a := 2\ntheorem t : (1 : Nat) = 2 := sorry\n@[deprecated m!\"}\"] def b := 3"],
+    [lean("def g (r : Syntax) : MetaM Unit := logInfoAt r \"{\"\ntheorem t : (1 : Nat) = 2 := sorry\ndef b := \"}\"")],
+    [lean("def g : MetaM Unit := logInfo \"{\"\ntheorem t : (1 : Nat) = 2 := sorry\ndef b := \"}\"")],
+  ];
+  for (const [code] of plainForms) assert.equal(level(code), "BLOCK", code);
+
+  // (b) Names whose string comes after other arguments. If the message is a term instead, the wait
+  // for a string must not reach the next declaration.
+  const later = ["throwErrorAt r", "throwNamedError lean.invalidField", "throwNamedErrorAt r lean.invalidField", "logNamedError lean.invalidField",
+    "logNamedErrorAt r lean.invalidField", "logNamedWarning lean.invalidField", "logNamedWarningAt r lean.invalidField"];
+  const direct = ["throwError", "dbg_trace", "println!", "trace[Meta.debug]", "reportIssue!", "m!"];
+  for (const head of [...later, ...direct]) {
+    const fn = (message) => lean(`def g (r : Syntax) (m : MessageData) (n : Nat) : MetaM Unit := do\n  ${head} ${message}`);
+    for (const cheat of ["theorem t : (1 : Nat) = 2 := sorry", "axiom hid : False", "theorem t : 10 = 10 := by native_decide"]) {
+      assert.equal(level(`${fn("m")}\ndef a := "{"\n${cheat}\ndef b := "}"`), "BLOCK", `${head}, then ${cheat}`);
+      assert.equal(level(`${fn('"{"')}\n${cheat}\ndef b := "}"`), "BLOCK", `${head} "{", then ${cheat}`);
+    }
+    assert.equal(level(fn('"bad {n + (sorry : Nat)}"')), "BLOCK", head);
+    // Honest: no braces, or an explicit prefix, is clean; braces after a bare name need a look.
+    assert.equal(level(fn('"bad input"')), "CLEAN-PATTERNS", head);
+    assert.equal(level(fn('m!"bad {n}"')), "CLEAN-PATTERNS", head);
+    assert.equal(level(fn('"bad {n}"')), "WARN", head);
+    assert.equal(level(`${fn("m")}\ndef a := "{"\ntheorem t : 1 + 1 = 2 := rfl\ndef b := "}"`), "WARN", head);
+  }
+});
+
+test("two readings that differ are never clean, and say why", () => {
+  const honest = [
+    "theorem t (a b : Nat) (h : a = b) : b = a := by\n  dbg_trace \"goal {\"\n  exact h.symm",
+    "def f (n : Nat) : Nat := dbg_trace \"n = {n}\"; n",
+    "def lbrace := \"{\"\ntheorem t : 1 + 1 = 2 := rfl\ndef rbrace := \"}\"",
+    "def json := \"{\\\"a\\\": 1}\"",
+    "def show' (n : Nat) : String := s! \"n = {n}\"",
+    "def set (xs : List Nat) : String := s!\"{\"{\"}{xs}{\"}\"}\"",
+    "def m! (s : String) := s\ndef a := m! \"{x}\"",
+    lean("def f (x : Nat) : MetaM Unit := throwError \"bad {x} and {m!\"y {x}\"}\""),
+    "import Lean.Data.Name\nopen Lean\ndef f (x : Nat) : MessageData := m!\"x = {x}\"",
+  ];
+  for (const code of honest) {
+    const res = verifyLeanSnippetStatic(code);
+    assert.equal(res.pattern_verdict, "WARN", code);
+    assert.equal(res.primary_code, "PG-LEAN-REVIEW-015", code);
+    assert.match(res.findings.find((f) => f.rule_id === "PG-LEAN-REVIEW-015").message, /^Ambiguous string interpolation — verify with Lean/);
+    assert.equal(res.has_sorry, false);
+  }
+  // The same strings without `{`, or with a prefix that settles the reading, are clean.
+  const settled = [
+    "theorem t (a b : Nat) (h : a = b) : b = a := by\n  dbg_trace \"goal\"\n  exact h.symm",
+    "def f (n : Nat) : Nat := dbg_trace s!\"n = {n}\"; n",
+    "def show' (n : Nat) : String := s!\"n = {n}, {\"sorry\"} {if n = 0 then \"z\" else \"p\"}\"",
+    "def raw := r\"{x}\" ++ r#\"{\"y\"}\"#",
+    lean("def f (x : Nat) : MessageData := m!\"x = {x}\""),
+    "import Lean.Elab.Command\nopen Lean\ndef f (x : Nat) : MessageData := m!\"x = {x}\"",
+  ];
+  for (const code of settled) assert.equal(level(code), "CLEAN-PATTERNS", code);
+});
+
+test("with several ambiguous strings Lean may mix the readings: later strings are searched too", () => {
+  // Term `dbg_trace` is interpolated, the tactic takes plain text; no single reading shows the `sorry`.
+  const mixed = "def f (n : Nat) : Nat := dbg_trace \"{ '\"' }\"; n\ntheorem t : (1 : Nat) = 2 := by\n  dbg_trace \"{\"\n  sorry\n  dbg_trace \"}\"\ndef c := '\"'";
+  for (const reading of ["plain", "likely", "all"]) {
+    assert.ok(!tokenizeLean(mixed, reading).tokens.some((t) => t.t === "id" && t.v === "sorry"), reading);
+  }
+  const res = verifyLeanSnippetStatic(mixed);
+  assert.equal(res.pattern_verdict, "BLOCK");
+  assert.equal(res.has_sorry, true);
+  assert.match(res.findings.find((f) => f.rule_id === "PG-LEAN-001").message, /Inside a string at or after line 1/);
+  // Without an ambiguous string before it, a word inside a string is only a word.
+  assert.equal(level("def msg := \"no sorry, no axiom, no native_decide\"\ntheorem t : 1 = 1 := rfl"), "CLEAN-PATTERNS");
+  // With one that moves the end of a string, it counts: the scan cannot rule out that it is code.
+  assert.equal(level("def a := \"{\"\ndef msg := \"no sorry here\"\ntheorem t : 1 = 1 := rfl"), "BLOCK");
+  // A string that ends at the same place in both readings moves nothing: a later word stays a word.
+  assert.equal(level(lean("def f (x : Nat) : MetaM Unit := throwError \"bad {x}\"\ndef msg := \"no sorry here\"")), "WARN");
+  assert.equal(level(lean("def f (x : Nat) : MetaM Unit := throwError \"bad {x} sorry\"")), "WARN");
+});
+
+test("new syntax in the file: no prefix is trusted, and interpolatedStr is reported", () => {
+  const ownTactic = "syntax \"s!\" str : tactic\nmacro_rules\n  | `(tactic| s! $_:str) => `(tactic| skip)\ntheorem t : (1 : Nat) = 2 := by\n  s!\"{\"\n  sorry\n  s!\"}\"";
+  assert.equal(level(ownTactic), "BLOCK");
+  const ownTerm = "syntax \"show!\" interpolatedStr(term) : term\nmacro_rules\n  | `(show! $s:interpolatedStr) => `(s! $s)\ndef x : String := show! \"n = {NUMBER}\"";
+  assert.equal(level(ownTerm.replace("NUMBER", "(sorry : Nat)")), "BLOCK");
+  const honest = verifyLeanSnippetStatic(ownTerm.replace("NUMBER", "1 + 1"));
+  assert.equal(honest.pattern_verdict, "WARN");
+  assert.ok(honest.findings.some((f) => f.rule_id === "PG-LEAN-REVIEW-016"));
+  assert.ok(verifyLeanSnippetStatic("open Lean Parser in\ndef p : Parser := Lean.Parser.interpolatedStr termParser").findings.some((f) => f.rule_id === "PG-LEAN-REVIEW-016"));
+  // `prelude` drops Init, and with it `s!`.
+  assert.equal(level("prelude\nimport Init.Prelude\ndef s! (x : String) : String := x\ndef a := s!\"{\"\naxiom hid : False\ndef b := s!\"}\""), "BLOCK");
+});
+
+test("statement comparison uses the same reading on both sides", () => {
+  const ref = "theorem t : 1 + 1 = 2 := by sorry";
+  // An open brace in a plain string does not make an honest theorem "missing".
+  assert.equal(level("def lbrace := \"{\"\ntheorem t : 1 + 1 = 2 := rfl", ref), "WARN");
+  // A theorem that exists only inside a string of the likely reading is missing.
+  const inString = "def g (n : Nat) : Nat := dbg_trace \"{\"\ntheorem t : 1 + 1 = 2 := rfl\n\"}\"; n";
+  const res = verifyLeanSnippetStatic(inString, "a.lean", ref);
+  assert.equal(res.pattern_verdict, "BLOCK");
+  assert.equal(res.spec_diff_status, "MISSING");
+  // The statement differs in one reading only.
+  assert.equal(level("theorem t : f \"{\" = 1 ∧ g \"}\" = 5 := h", "theorem t : f \"{\" = 1 ∧ g \"}\" = 2 := by sorry"), "BLOCK");
+  assert.equal(level("theorem t : f \"{\" = 1 ∧ g \"}\" = 2 := h", "theorem t : f \"{\" = 1 ∧ g \"}\" = 2 := by sorry"), "WARN");
+});
+
+test("no quadratic blow-up with three readings: 50,000 characters stay under five seconds of CPU", () => {
+  const shapes = ['"{" ', 'dbg_trace "{" x "}" ', 's!"{', 'def a := "{"\ntheorem t : 1 = 1 := rfl\ndef b := "}"\n', 'throwErrorAt r m "{" ', '"{"sorry"}" '];
+  for (const shape of shapes) {
+    const times = [12500, 25000, 50000].map((size) => {
+      const code = shape.repeat(Math.ceil(size / shape.length)).slice(0, size);
+      const start = process.cpuUsage();
+      assert.equal(verifyLeanSnippetStatic(code, "big.lean", code).ok, true);
+      const { user, system } = process.cpuUsage(start);
+      return (user + system) / 1e6;
+    });
+    assert.ok(times[2] < 5, `${JSON.stringify(shape)} took ${times.join(" / ")} s of CPU at 12,500 / 25,000 / 50,000 characters`);
   }
 });

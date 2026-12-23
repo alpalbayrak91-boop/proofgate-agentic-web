@@ -5,6 +5,18 @@
 // code, and code is never mistaken for a comment or a string. It is a tokenizer, not a parser: it
 // has no grammar, no environment and no knowledge of tokens added by imported modules.
 //
+// One thing cannot be settled without a grammar: whether `{...}` inside a string literal is code.
+// `dbg_trace "{"` is interpolated as a term and plain text as a tactic. `throwError "{"` is
+// interpolated only where `throwError` is Lean's macro. `x |>.s! "{"` calls a function named `s!`.
+// A macro of the file can do either. So the reading is a parameter, and the caller scans more than
+// one (`readingsOf` in lean-patterns.js):
+//   "plain"   no string holds code, except one that Lean interpolates wherever it accepts it:
+//             `s!"…"` or `f!"…"` with the quote directly after the name (`sure`)
+//   "all"     every string holds code, except raw strings
+//   "likely"  the strings after the names listed below hold code. This is the reading Lean most
+//             probably takes; it is a guess, and nothing depends on it being right.
+// A function `(n) => boolean` decides for the n-th string that is not sure (used by the tests).
+//
 // Token: { t, v, n, q, s, e, nl, sp }
 //   t   "id" | "name" (`foo) | "num" | "str" | "char" | "sym"
 //   v   source text          n  normalized identifier («» removed where redundant, `_root_.` dropped)
@@ -22,17 +34,23 @@ const SYMBOLS = [
   "<;>", ">>", "@[", "×'", "⊕'", "Σ'", "∑'", "∏'", "''", "⁻¹",
 ].sort((a, b) => b.length - a.length);
 
-// Terms whose string argument is parsed as an interpolated string: `{...}` inside it is code.
-// These four are part of Lean's prelude, so they always mean this.
-const INTERPOLATING = new Set(["s!", "f!", "println!", "dbg_trace"]);
-// These mean it only after `import Lean`; without it they are ordinary names and `"{"` is plain text.
-const MAYBE_INTERPOLATING = new Set(["m!", "throwError", "reportIssue!", "reportDbgIssue!", "reportEMatchIssue!"]);
-const MAYBE_INTERPOLATING_LATER = new Set([
+// Names that Lean's own libraries follow with an interpolated string. Only the "likely" reading
+// uses these lists.
+const CORE_HEADS = new Set(["s!", "f!", "println!", "dbg_trace"]); // syntax of Init: no import needed
+const LEAN_HEADS = new Set(["m!", "throwError", "reportIssue!", "reportDbgIssue!", "reportEMatchIssue!"]);
+// The string comes after one or two other arguments: `throwErrorAt ref "…"`.
+const LEAN_HEADS_LATER = new Set([
   "throwErrorAt", "throwNamedError", "throwNamedErrorAt", "logNamedError", "logNamedErrorAt", "logNamedWarning", "logNamedWarningAt",
 ]);
 const TRACE_HEADS = new Set(["trace", "trace_goal"]);
-// Interpolating heads that `import Lean` is known to define.
-export const LEAN_INTERPOLATING = new Set([...MAYBE_INTERPOLATING, ...MAYBE_INTERPOLATING_LATER, ...TRACE_HEADS]);
+// A new declaration ends the wait for that string.
+const DECLARATIONS = new Set([
+  "def", "abbrev", "theorem", "lemma", "example", "instance", "axiom", "opaque", "structure", "inductive", "coinductive", "class",
+  "namespace", "section", "end", "mutual", "macro", "syntax", "elab", "notation",
+]);
+// `s!"…"` and `f!"…"` are syntax of Init. Written without a space, nothing else in Lean can parse them.
+export const SURE_PREFIXES = ["s!", "f!"];
+const SURE = new Set(SURE_PREFIXES);
 
 // `#` commands of core Lean. Lean takes the longest known token, so `#evalx` is `#eval x`.
 const HASH_COMMAND = /^#(?:check_tactic_failure|check_assertions|check_failure|check_tactic|check_simp|check|discr_tree_simp_key|discr_tree_key|dump_async_env_state|eval!|eval|exit|grind_lint|guard_panic|guard_expr|guard_msgs|guard|import_path|info_trees|print|reduce|show_deprecated_modules|synth|time|version|where|widget|with_exporting)/;
@@ -51,20 +69,23 @@ export function isFieldName(tokens, k) {
     tokens[k - 2] !== undefined && tokens[k - 2].t !== "num" && endsTerm(tokens[k - 2]);
 }
 
-// `reading` decides what a string after a MAYBE head is: "code" (interpolated) or "text". The heads
-// where that made a difference are returned in `ambiguous`; the caller picks a reading or uses both.
-export function tokenizeLean(source, reading = "code") {
+// `reading` is "plain", "all", "likely" or a function (see the top of this file). `sure` holds the
+// names after which a string is interpolated in every reading. `lean` says whether names that are
+// macros only after `import Lean`, such as `throwError`, count in the "likely" reading.
+export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = true } = {}) {
   const src = String(source || "");
   const tokens = [];
   const problems = [];
   const comments = []; // [start, end) ranges, used to blank comments without touching anything else
   const interpolation = []; // brace depth for each open `{` of an interpolated string
+  const spans = []; // [start, end] of every string literal, holes included; end is -1 while it is open
+  const holders = []; // the span of the string that each open `{` belongs to
   let i = 0;
   let nl = true;
   let sp = true;
-  let later = null; // { head, depth } of a head whose string follows after another argument
   let depth = 0;
-  const ambiguous = new Set();
+  let later = -1; // "likely" only: bracket depth at a name such as `throwErrorAt`, until its string or the next declaration
+  let undecided = 0; // strings met so far that are not sure
 
   const charAt = (k) => (k < src.length ? String.fromCodePoint(src.codePointAt(k)) : "");
   const problem = (kind, at) => problems.push({ kind, at });
@@ -74,8 +95,33 @@ export function tokenizeLean(source, reading = "code") {
     sp = false;
     if (t !== "sym") return;
     if (BRACKETS[src.slice(s, e)]) depth += 1;
-    else if (CLOSERS.has(src.slice(s, e))) depth -= 1;
+    else if (CLOSERS.has(src.slice(s, e))) {
+      depth -= 1;
+      if (depth < later) later = -1;
+    }
   };
+
+  // Does the string literal that starts here hold code in this reading?
+  function holdsCode() {
+    const at = tokens.length - 1;
+    const prev = tokens[at];
+    const dot = tokens[at - 1];
+    // After a dot the name is a field or a function, not syntax: `x |>.s! "{"`, `(·.s! "{")`.
+    const dotted = dot !== undefined && dot.t === "sym" && (dot.v === "." || dot.v === "|>.");
+    const head = prev !== undefined && prev.t === "id" && !prev.q && !dotted ? prev.v : "";
+    if (head && !sp && sure.has(head)) return true;
+    undecided += 1;
+    if (typeof reading === "function") return Boolean(reading(undecided - 1));
+    if (reading !== "likely") return reading === "all";
+    if (CORE_HEADS.has(head) || (lean && (LEAN_HEADS.has(head) || (/^[^.]+!$/.test(head) && head !== "panic!")))) return true;
+    if (prev !== undefined && prev.v === "]" && tokens[at - 1]?.t === "id" && tokens[at - 2]?.v === "[" && !tokens[at - 2].sp) {
+      const name = tokens[at - 3]?.v;
+      if (name === "Macro.trace" || (lean && TRACE_HEADS.has(name))) return true;
+    }
+    if (!lean || later !== depth) return false;
+    later = -1;
+    return true;
+  }
 
   function comment(start) {
     // Lean consumes the character after the opening `/-` unconditionally, so `/-/- a -/` is closed
@@ -97,17 +143,19 @@ export function tokenizeLean(source, reading = "code") {
   }
 
   // Scan string text from k. Returns after the closing quote, or after the `{` of an interpolation.
-  function stringText(start, k, interpolated) {
+  function stringText(start, k, interpolated, span) {
     while (k < src.length) {
       const c = src[k];
       if (c === "\\") k += 2;
       else if (c === '"') {
         push("str", start, k + 1);
+        span[1] = k + 1;
         return k + 1;
       } else if (c === "{" && interpolated) {
         push("str", start, k);
         push("sym", k, k + 1);
         interpolation.push(0);
+        holders.push(span);
         return k + 1;
       } else k += 1;
     }
@@ -169,23 +217,8 @@ export function tokenizeLean(source, reading = "code") {
       continue;
     }
     if (c === '"') {
-      const at = tokens.length - 1;
-      const prev = tokens[at];
-      let interpolated = false;
-      let maybe = "";
-      if (prev && prev.t === "id" && !prev.q && !isFieldName(tokens, at)) {
-        interpolated = INTERPOLATING.has(prev.v);
-        if (!interpolated && (MAYBE_INTERPOLATING.has(prev.v) || (/^[^.]+!$/.test(prev.v) && prev.v !== "panic!"))) maybe = prev.v;
-      } else if (prev && prev.v === "]" && tokens[at - 1].t === "id" && tokens[at - 2]?.v === "[" && !tokens[at - 2].sp) {
-        const head = tokens[at - 3];
-        interpolated = Boolean(head && head.v === "Macro.trace");
-        if (head && TRACE_HEADS.has(head.v)) maybe = head.v;
-      }
-      if (!interpolated && !maybe && later && later.depth === depth) maybe = later.head;
-      if (maybe) later = null;
-      const before = tokens.length;
-      i = stringText(i, i + 1, interpolated || (maybe !== "" && reading === "code"));
-      if (maybe && (tokens.length > before + 1 || tokens[before].v.includes("{"))) ambiguous.add(maybe);
+      spans.push([i, -1]);
+      i = stringText(i, i + 1, holdsCode(), spans[spans.length - 1]);
       continue;
     }
     if (c === "'" && src[i + 1] !== "'") {
@@ -203,11 +236,15 @@ export function tokenizeLean(source, reading = "code") {
       continue;
     }
     if (c === "r") {
-      const m = /^r(#*)"/.exec(src.slice(i, i + 256));
+      // Directly after a dot Lean reads a field name, so `x.1.r"…"` is no raw string.
+      const last = tokens[tokens.length - 1];
+      const field = !sp && last !== undefined && last.t === "sym" && (last.v === "." || last.v === "|>.");
+      const m = field ? null : /^r(#*)"/.exec(src.slice(i, i + 256));
       if (m) {
         const close = src.indexOf('"' + m[1], i + m[0].length);
         if (close < 0) problem("unterminated string", i);
         const end = close < 0 ? src.length : close + 1 + m[1].length;
+        spans.push([i, close < 0 ? -1 : end]);
         push("str", i, end);
         i = end;
         continue;
@@ -229,7 +266,8 @@ export function tokenizeLean(source, reading = "code") {
     if (tick || c === "«" || ID_FIRST.test(c)) {
       const id = identifier(tick ? i + 1 : i);
       push(tick ? "name" : "id", i, id.end, { n: id.n, q: id.q });
-      if (MAYBE_INTERPOLATING_LATER.has(id.n)) later = { head: id.n, depth };
+      if (!tick && !id.q && LEAN_HEADS_LATER.has(id.n)) later = depth;
+      else if (!tick && !id.q && DECLARATIONS.has(id.n)) later = -1;
       i = id.end;
       continue;
     }
@@ -240,7 +278,7 @@ export function tokenizeLean(source, reading = "code") {
       else if (c === "}") {
         interpolation.pop();
         push("sym", i, i + 1);
-        i = stringText(i + 1, i + 1, true);
+        i = stringText(i + 1, i + 1, true, holders.pop());
         continue;
       }
     }
@@ -255,7 +293,7 @@ export function tokenizeLean(source, reading = "code") {
     i += symbol.length;
   }
   if (interpolation.length) problem("unterminated string", src.length);
-  return { source: src, tokens, comments, problems, ambiguous: [...ambiguous] };
+  return { source: src, tokens, comments, problems, spans };
 }
 
 // Source text with comments replaced by a space (newlines kept). Strings and «names» are untouched.

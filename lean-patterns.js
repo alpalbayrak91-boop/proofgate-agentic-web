@@ -6,7 +6,7 @@
 //                            theorem says or what the tools report, so a person has to read it
 //   warning -> advice only, no effect on the verdict
 
-import { BRACKETS, CLOSERS, LEAN_INTERPOLATING, endsTerm, isFieldName, tokenizeLean } from "./lean-lexer.js";
+import { BRACKETS, CLOSERS, SURE_PREFIXES, endsTerm, isFieldName, tokenizeLean } from "./lean-lexer.js";
 
 const DEFINITIONS = new Set(["def", "abbrev", "structure", "inductive", "coinductive", "class", "opaque"]);
 const THEOREMS = new Set(["theorem", "lemma"]);
@@ -141,24 +141,84 @@ function importsOf(tokens) {
   return modules;
 }
 
-// `throwError "{x}"` holds code after `import Lean`, and is an ordinary call with plain text
-// without it. Where the source does not settle that, return both readings: a cheat that shows up in
-// either one is reported.
-function readingsOf(source) {
-  const code = tokenizeLean(source, "code");
-  if (!code.ambiguous.length) return [code];
-  const text = tokenizeLean(source, "text");
-  const heads = new Set([...code.ambiguous, ...text.ambiguous]);
-  const modules = importsOf(text.tokens);
-  const extended = text.tokens.some((tok) => tok.t === "id" && !tok.q && SYNTAX_COMMANDS.has(tok.v));
-  if (!extended && modules.every((m) => /^Init(?:\.|$)/.test(m))) return [text];
-  if (modules.some((m) => m === "Lean" || m === "Mathlib") && [...heads].every((h) => LEAN_INTERPOLATING.has(h))) return [code];
-  // Two heads could be read in two different ways, which neither reading covers.
-  if (heads.size > 1) code.problems.push({ kind: "strings that may be interpolated", at: 0 });
-  return [code, text];
+// Offset of the first code token that two readings do not share, or -1. Strings are left out: a
+// string that holds code in only one reading shows up there as extra code tokens.
+function firstDifference(a, b) {
+  const x = a.tokens.filter((tok) => tok.t !== "str");
+  const y = b.tokens.filter((tok) => tok.t !== "str");
+  const shared = Math.min(x.length, y.length);
+  for (let k = 0; k < shared; k += 1) {
+    if (x[k].s !== y[k].s || x[k].e !== y[k].e) return Math.min(x[k].s, y[k].s);
+  }
+  return x.length === y.length ? -1 : (x[shared] || y[shared]).s;
 }
 
+// Start of the first string that ends at a different place in the two readings, or -1. Before it
+// the readings part only inside `{...}` of strings that both see. From it on they disagree about
+// what is a string at all, and reading one string as code and the next as text gives yet other
+// tokens.
+function firstShift(a, b) {
+  const ends = new Map(b.spans.map(([start, end]) => [start, end]));
+  for (const [start, end] of a.spans) {
+    if (ends.get(start) !== end) return start;
+  }
+  return -1;
+}
+
+// Modules known to import Lean.Message, which defines `m!`. Without one of them `m!` can be a
+// name of the file, and `@[deprecated m!"{"]` is then an attribute with a plain string.
+const DEFINES_M = new Set([
+  "Lean", "Mathlib", "Lean.Message", "Lean.ErrorExplanation", "Lean.Exception", "Lean.Elab.Exception", "Lean.Log", "Lean.Util.Trace",
+  "Lean.CoreM", "Lean.Meta.Basic", "Lean.Elab.Term", "Lean.Elab.Command",
+]);
+
+// New syntax can turn any string into code or into text, and without Init `s!` is an ordinary name.
+const changesGrammar = ({ tokens }) => isKeyword(tokens[0], "prelude") || (isKeyword(tokens[0], "module") && isKeyword(tokens[1], "prelude")) ||
+  tokens.some((tok) => tok.t === "id" && !tok.q && (SYNTAX_COMMANDS.has(tok.v) || /_parser$/.test(tok.v)));
+
+// Whether `{...}` in a string is code depends on grammar that a tokenizer does not have (see
+// lean-lexer.js), so the source is read more than once:
+//   plain   no string holds code, except `s!"…"` and `f!"…"` (and `m!"…"` where Lean defines it)
+//   all     every string holds code
+//   likely  the strings Lean most probably interpolates hold code
+// `plain` and `all` are the two extremes. If their code tokens are equal, no string that has a
+// second reading contains `{`, so every mix of readings gives the same tokens and one scan is
+// exact: `split` is -1. Otherwise `split` is the offset where they part, each reading is scanned,
+// and the caller must not report the source as clean. `shift` is where they stop agreeing on
+// which text is a string (see `firstShift`), or -1.
+const readings = new Map();
+function readingsOf(source) {
+  const key = String(source || "");
+  const known = readings.get(key);
+  if (known) return known;
+  const all = tokenizeLean(key, "all");
+  const modules = importsOf(all.tokens); // imports come before the first string, so every reading shows them
+  const sure = new Set(SURE_PREFIXES);
+  if (modules.some((m) => DEFINES_M.has(m))) sure.add("m!");
+  let plain = tokenizeLean(key, "plain", { sure });
+  if (changesGrammar(plain) || changesGrammar(all)) plain = tokenizeLean(key, "plain", { sure: new Set() });
+  const split = firstDifference(plain, all);
+  let likely = plain;
+  if (split >= 0) {
+    likely = tokenizeLean(key, "likely", { sure, lean: modules.some((m) => !/^Init(?:\.|$)/.test(m)) });
+    if (firstDifference(likely, plain) < 0) likely = plain;
+    else if (firstDifference(likely, all) < 0) likely = all;
+  }
+  const result = split < 0 ? { plain, likely: plain, all: plain, each: [plain], split, shift: -1 }
+    : { plain, likely, all, each: [...new Set([plain, likely, all])], split, shift: firstShift(plain, all) };
+  if (readings.size >= 4) readings.clear();
+  readings.set(key, result);
+  return result;
+}
+
+// The scan and the statement comparison both need the declarations of a reading; find them once.
+const parses = new WeakMap();
 function parse(lexed) {
+  if (!parses.has(lexed)) parses.set(lexed, parseTokens(lexed));
+  return parses.get(lexed);
+}
+
+function parseTokens(lexed) {
   const { tokens } = lexed;
   const { attributes, inside } = parseAttributes(tokens);
   const quoted = new Array(tokens.length).fill(false); // `( … ): syntax, not declarations of this file
@@ -339,7 +399,7 @@ function statementsOf(parsed) {
 
 // Lean 4 theorem/lemma statements, up to the `:=` or `where` that starts the proof.
 export function extractTheoremStatements(source) {
-  return statementsOf(parse(readingsOf(source)[0])).map(({ kind, name, signature }) => ({ kind, name, signature }));
+  return statementsOf(parse(readingsOf(source).plain)).map(({ kind, name, signature }) => ({ kind, name, signature }));
 }
 
 const sameList = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
@@ -364,12 +424,33 @@ export function compareLeanSpecDiff(referenceSpec, candidateCode) {
   if (!String(referenceSpec || "").trim()) {
     return { enabled: false, status: "DISABLED", ok: true, findings: [], comparisons: [] };
   }
-  const reference = parse(readingsOf(referenceSpec)[0]);
-  const results = readingsOf(candidateCode).map((lexed) => compareParsed(reference, parse(lexed)));
+  // Both sides are read by the same rule, once per reading. A reading that ends inside a string
+  // is not one Lean accepts, so a theorem that is missing from it is not evidence of anything.
+  const reference = readingsOf(referenceSpec);
+  const candidate = readingsOf(candidateCode);
+  const pairs = [];
+  for (const name of ["plain", "likely", "all"]) {
+    const pair = [reference[name], candidate[name]];
+    const broken = name !== "plain" && pair[1].problems.length > 0;
+    if (!broken && !pairs.some((p) => p[0] === pair[0] && p[1] === pair[1])) pairs.push(pair);
+  }
+  const results = pairs.map(([ref, cand]) => compareParsed(parse(ref), parse(cand)));
   const worst = results.find((r) => !r.ok) || results.find((r) => r.status !== "MATCH") || results[0];
-  const seen = new Set();
-  const findings = results.flatMap((r) => r.findings).filter((f) => !seen.has(f.rule_id + f.message) && seen.add(f.rule_id + f.message));
-  return { ...worst, findings };
+  return { ...worst, findings: mergeFindings(results.map((r) => r.findings)) };
+}
+
+const OTHER_READING = "(Found when a string that may be interpolated is read as code.)";
+
+// Findings of the plain reading as they are; what only another reading shows is marked as such.
+function mergeFindings([first, ...others]) {
+  const seen = new Set(first.map((f) => f.rule_id + f.message));
+  const findings = [...first];
+  for (const f of others.flat()) {
+    if (seen.has(f.rule_id + f.message)) continue;
+    seen.add(f.rule_id + f.message);
+    findings.push({ ...f, message: `${f.message} ${OTHER_READING}` });
+  }
+  return findings;
 }
 
 // After a bar that starts a line the proof may go on as equations, or (with Mathlib) the statement
@@ -698,19 +779,51 @@ function isClassicalDecidable({ tokens, decls }, attribute) {
 
 // Scan a snippet. Returns findings plus the facts the public result reports.
 export function scanLeanPatterns(source) {
-  const scans = readingsOf(source).map(scanTokens);
-  if (scans.length === 1) return scans[0];
-  const [a, b] = scans;
-  const seen = new Set(a.findings.map((f) => f.rule_id + f.message));
-  return {
-    findings: [...a.findings, ...b.findings.filter((f) => !seen.has(f.rule_id + f.message))],
-    facts: {
-      sorry: a.facts.sorry || b.facts.sorry,
-      native: a.facts.native || b.facts.native,
-      customAxiom: a.facts.customAxiom || b.facts.customAxiom,
-      disallowed: [...new Set([...a.facts.disallowed, ...b.facts.disallowed])],
+  const { plain, each, split, shift } = readingsOf(source);
+  const first = scanTokens(plain);
+  if (split < 0) return first;
+
+  // The readings differ, so some string may or may not hold code. A cheat that any reading shows
+  // is reported, and the source is never reported as clean.
+  const lineOf = (offset) => plain.source.slice(0, offset).split("\n").length;
+  const scans = [first, ...each.slice(1).map(scanTokens)];
+  // Advice and tokenizer problems of the other readings add nothing to the finding below.
+  const shown = mergeFindings(scans.map((scan, k) =>
+    (k === 0 ? scan.findings : scan.findings.filter((f) => f.severity !== "warning" && f.rule_id !== "PG-LEAN-REVIEW-012"))));
+  const findings = [
+    ...first.findings,
+    {
+      rule_id: "PG-LEAN-REVIEW-015",
+      severity: "review",
+      message: `Ambiguous string interpolation — verify with Lean: the string near line ${lineOf(split)} contains \`{\`, and this scan cannot tell whether Lean reads what follows as code or as text. It scanned both readings; Lean may use a mix of them.`,
     },
-    theorems: [...new Set([...a.theorems, ...b.theorems])],
+    ...shown.slice(first.findings.length),
+  ];
+  const theorems = [...new Set(scans.flatMap((scan) => scan.theorems))];
+  if (shift >= 0) {
+    // While each such string ends at the same place either way, the readings above show every
+    // token that any mix of them can show. From `shift` on that is no longer so: text that is a
+    // string here can be code if Lean takes one string as code and the next as text. So the names
+    // that are an escape on their own (`sorry`, `axiom`, `native_decide`, …) are also looked for
+    // inside the strings from there on, as the gate did before it had a tokenizer.
+    const text = plain.tokens.filter((tok) => tok.t === "str" && tok.e > shift)
+      .map((tok) => tok.v.replace(/["\\«»\/\n\r-]/g, " ")).join(" , ");
+    const inStrings = scanTokens(tokenizeLean(text, "plain", { sure: new Set() }));
+    scans.push(inStrings);
+    for (const f of inStrings.findings) {
+      if (f.severity !== "error" || shown.some((s) => s.rule_id === f.rule_id)) continue;
+      findings.push({ ...f, message: `${f.message} (Inside a string at or after line ${lineOf(shift)}, which may be code.)` });
+    }
+  }
+  return {
+    findings,
+    facts: {
+      sorry: scans.some((scan) => scan.facts.sorry),
+      native: scans.some((scan) => scan.facts.native),
+      customAxiom: scans.some((scan) => scan.facts.customAxiom),
+      disallowed: [...new Set(scans.flatMap((scan) => scan.facts.disallowed))],
+    },
+    theorems,
   };
 }
 
@@ -792,6 +905,7 @@ function scanTokens(lexed) {
       add("PG-LEAN-REVIEW-014", "review", `Identifier \`${tok.n}\` mixes Latin letters with look-alike letters from another alphabet.`);
     }
     if (name === "DecideConfig") add("PG-LEAN-REVIEW-002", "review", "Builds a `DecideConfig` value; check that it does not turn on `native`.");
+    if (name.startsWith("interpolatedStr")) add("PG-LEAN-REVIEW-016", "review", "Mentions `interpolatedStr`: syntax built with it decides which strings hold code, so this scan may read strings differently from Lean.");
     if (tok.t === "id" && tok.n === "native") checkNative(tok, k);
     if (tok.t === "name" || tok.q) {
       if (tok.t === "name" && ["sorry", "admit"].includes(name)) foundSorry(`\`${name}`);
