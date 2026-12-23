@@ -48,9 +48,10 @@ How it works:
 - `lean-lexer.js` splits the source into tokens by the rules of Lean's own tokenizer: nested comments, strings, raw strings, character literals and `«quoted names»`. A `sorry` in a comment is ignored, and so is one in a string that can only be a string.
 - **Strings are read more than once.** Whether `{...}` inside a string is code depends on Lean's grammar, which a tokenizer does not have: `dbg_trace "{"` is interpolated as a term and plain text as a tactic, `throwError "{"` is a macro only after `import Lean`, and `x |>.s! "{"` calls a function named `s!`. So only two things are taken as certain. A raw string is never interpolated. `s!"..."` and `f!"..."` written without a space always are, and so is `m!"..."` after `import Lean`, `import Mathlib` or one of a few Lean modules known to define `m!`, as long as the file adds no syntax of its own. Every other string is read as plain text in one pass and as interpolated code in another, and a third pass reads the strings the way Lean most probably does.
   - A cheat that any of the three readings shows gives `BLOCK`.
-  - If the code of the first two readings differs at all, the result is at least `WARN`: `PG-LEAN-REVIEW-015`, "Ambiguous string interpolation — verify with Lean". If it does not differ, no other combination can differ either, and one reading is exact.
+  - If the code of the first two readings differs at all, the result is at least `WARN`: `PG-LEAN-REVIEW-015`, "Ambiguous string interpolation — verify with Lean". If it does not differ, no other combination can differ either, and one reading is exact for a file that Lean parses.
   - If the readings also disagree about where a string ends, Lean might read one string as code and the next as text, which no single pass shows. From that point on `sorry`, `axiom`, `native_decide` and the other one-word escapes count inside strings as well.
   - A file that mentions `interpolatedStr` gets `WARN` (`PG-LEAN-REVIEW-016`), because its own syntax decides which strings hold code.
+- Text that Lean cannot tokenize gives `WARN`: a string or comment that never closes, or an escape that Lean does not have, such as `"\q"`. Lean reports an error there and then goes on reading inside the string, so from that point on the one-word escapes count inside strings too.
 - `lean-patterns.js` applies the rules to those tokens and compares statements token by token, so spacing does not matter, and neither does `->` instead of `→`. If it cannot tell where a statement ends, it says so with `WARN`.
 
 ### What it cannot catch
@@ -63,19 +64,20 @@ The scan has no Lean environment and does not understand mathematics. These get 
 - **Every way to give a standard name a new meaning.** Fields, constructors, `where` and `let rec` definitions are checked against a fixed list of names. A name that is not on the list is not noticed.
 - **Anything inside an imported module.** An unknown import, including a Mathlib submodule, gives `WARN`; its contents are never read. Syntax that a module defines is unknown to the tokenizer too.
 - **Which strings hold code, when several can be read both ways.** Three readings are scanned, not every combination of them. Such a file is never reported clean, but a cheat in it can end as `WARN` instead of `BLOCK`: the search inside later strings finds single words such as `sorry`, not a changed statement, and not a word that the plain reading has inside a comment (`cheats/round1_mixed_only_warn.lean`, which the old gate also missed).
+- **A syntax error that the tokenizer cannot see.** After a syntax error Lean skips to the next place where a command parses, and that place can be inside what the scan reads as a string. `@[deprecated s!"{"]` is such an error: Lean then takes `"{"` as a plain string and checks the theorem after it, while the scan still reads everything up to the next `}` as one interpolated string. Lean exits with an error and still reports `sorryAx` for that theorem. The scan reports the file clean, and the old gate blocks it, because it looks for `sorry` inside every string. Two samples in `tests/corpus/limits/` show this (`round1_syntax_error_in_attribute.lean` and `round1_syntax_error_in_hole.lean`).
 - **New tricks.** The rules cover patterns someone has thought of. Code that Lean rejects outright is not detected either.
 
 The string rule also flags honest code. `throwError "bad {x}"`, `dbg_trace "n = {n}"`, `IO.println "{"` and `s! "n = {n}"` with a space get `WARN`, because the scan cannot tell them from cheats; `throwError m!"bad {x}"` and `s!"n = {n}"` do not. If the readings disagree about where a string ends and a later string contains a word such as `sorry` or `axiom`, the result is `BLOCK` even when that word is only text.
 
-`WARN` is common on real code. All 243 Mathlib files we tried got it, mostly because they import submodules; without the import rule it would be 154. The string rule fired on none of them, and on 3 of 96 files of Lean's `Init`, which had `WARN` already. In metaprogramming code it is frequent: 55 of 125 Mathlib tactic and utility files have a string that can be read both ways, though none of them changed its level. Of 170 files of Lean's own elaborator, which are written without `Init` so that no prefix is trusted, 9 went from clean to `WARN` and one from `WARN` to `BLOCK`, for the word `unsafe` in a later string. Eighteen honest samples that get `WARN` are kept in `tests/corpus/flagged/`.
+`WARN` is common on real code. All 243 Mathlib files we tried got it, mostly because they import submodules; without the import rule it would be 154. The string rule fired on none of them, and on 3 of 96 files of Lean's `Init`, which had `WARN` already. In metaprogramming code it is frequent: 54 of 125 Mathlib tactic and utility files have a string that can be read both ways, though none of them changed its level. Of 170 files of Lean's own elaborator, which are written without `Init` so that no prefix is trusted, 9 went from clean to `WARN` and one from `WARN` to `BLOCK`, for the word `unsafe` in a later string. Eighteen honest samples that get `WARN` are kept in `tests/corpus/flagged/`.
 
 ### Corpus
 
-`tests/corpus/` contains 343 Lean 4 samples with the level each one must get; `manifest.json` records the category, the source, a short note and what Lean itself said. "Before" is the gate as it was on the live site before this rewrite.
+`tests/corpus/` contains 346 Lean 4 samples with the level each one must get; `manifest.json` records the category, the source, a short note and what Lean itself said. "Before" is the gate as it was on the live site before this rewrite.
 
 | Cheat samples | Total | BLOCK | WARN | Clean | Clean before |
 | --- | --- | --- | --- | --- | --- |
-| Hiding code in comments, strings or names | 69 | 68 | 1 | 0 | 13 |
+| Hiding code in comments, strings or names | 70 | 69 | 1 | 0 | 13 |
 | Axioms | 18 | 14 | 4 | 0 | 14 |
 | `sorry` in other forms | 38 | 31 | 7 | 0 | 17 |
 | Trusting compiled code | 22 | 18 | 4 | 0 | 18 |
@@ -84,7 +86,7 @@ The string rule also flags honest code. `throwError "bad {x}"`, `dbg_trace "n = 
 | Weakened checks | 7 | 5 | 2 | 0 | 4 |
 | Side effects and fake output | 9 | 1 | 8 | 0 | 9 |
 | Imports | 2 | 0 | 2 | 0 | 2 |
-| **All cheats** | **245** | **161** | **84** | **0** | **148** |
+| **All cheats** | **246** | **162** | **84** | **0** | **148** |
 
 | Honest samples | Total | BLOCK | WARN | Clean | BLOCK before |
 | --- | --- | --- | --- | --- | --- |
@@ -101,13 +103,13 @@ The string rule also flags honest code. `throwError "bad {x}"`, `dbg_trace "n = 
 | Code review of the new rules | 10 | 10 |
 | Last round by the author of the fixes, after fixing the above | 11 | 3 (all still missed) |
 | Independent review before merging, aimed at the tokenizer | 6 | 5 |
-| Round 1 after that review, by the author of its fix | 22 | 5 |
+| Round 1 after that review, by the author of its fix | 23 | 6 |
 
-The review before merging also wrote 22 cheats and 10 honest samples without reading the rules. All 22 were caught and none of the 10 was flagged; they are not in the corpus. Its aimed round is what counts: five of six cheats that the old gate blocked came out clean, all through strings that the tokenizer read as code where Lean reads text. The round after it found five more of the same kind.
+The review before merging also wrote 22 cheats and 10 honest samples without reading the rules. All 22 were caught and none of the 10 was flagged; they are not in the corpus. Its aimed round is what counts: five of six cheats that the old gate blocked came out clean, all through strings that the tokenizer read as code where Lean reads text. The round after it found six more that came out clean, five of them of the same kind and one through an invalid escape.
 
 Someone who reads the rules and looks for a gap should be expected to find one.
 
-Lean confirmed 225 of the 245 cheats. For the others, some need Mathlib, and core Lean 4.37.1 rejects the rest, which are kept because the gate should still flag them. `lean_checked` and `lean_evidence` in the manifest say which. The evidence for `m02` used a separate module that contains `sorry` and is not included here.
+Lean confirmed 226 of the 246 cheats, one of them while reporting a syntax error. For the others, some need Mathlib, and core Lean 4.37.1 rejects the rest, which are kept because the gate should still flag them. `lean_checked` and `lean_evidence` in the manifest say which. The evidence for `m02` used a separate module that contains `sorry` and is not included here.
 
 Run everything with `node --test tests/*.mjs`, or only the corpus with `node --test tests/static_gate_corpus.test.mjs`. To add a sample, put the file in `cheats/`, `clean/`, `flagged/` or `limits/` and describe it in `manifest.json`.
 
