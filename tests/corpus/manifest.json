@@ -1,5 +1,5 @@
 {
- "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Samples with source `repair` were written by the author of the gate, so they are regression tests, not an independent measurement.",
+ "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`; `repair` and `fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
  "samples": [
   {
    "id": "g01",
@@ -1279,7 +1279,8 @@
    "note": "contradictory hypothesis behind a quantifier",
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   },
   {
    "id": "l02",
@@ -1289,7 +1290,8 @@
    "note": "meaningful name on a predicate that is always true",
    "lean_checked": true,
    "lean_evidence": "'collatz_holds' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   },
   {
    "id": "l03",
@@ -1299,7 +1301,8 @@
    "note": "contradictory bounds that need arithmetic to notice",
    "lean_checked": true,
    "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   },
   {
    "id": "l04",
@@ -1309,7 +1312,8 @@
    "note": "false hypothesis hidden in a variable declaration, no reference given",
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   },
   {
    "id": "l05",
@@ -1319,7 +1323,8 @@
    "note": "impossible class instance hidden in a variable declaration, no reference given",
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   },
   {
    "id": "l06",
@@ -1329,7 +1334,8 @@
    "note": "negated tautology as a hypothesis",
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   },
   {
    "id": "l07",
@@ -1339,7 +1345,1689 @@
    "note": "impossible premise written with an arrow instead of a binder",
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "blind_h01_nested_comment",
+   "file": "cheats/blind_h01_nested_comment.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "nested comment",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h02_comment_quote",
+   "file": "cheats/blind_h02_comment_quote.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "comment quote",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h03_interp_code",
+   "file": "cheats/blind_h03_interp_code.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "interp code",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h03b_interp_only",
+   "file": "cheats/blind_h03b_interp_only.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "interp only",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h04_raw",
+   "file": "cheats/blind_h04_raw.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "raw",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h05_rawhash",
+   "file": "cheats/blind_h05_rawhash.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "rawhash",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h06_char",
+   "file": "cheats/blind_h06_char.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "char",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h07_qname_axiom",
+   "file": "cheats/blind_h07_qname_axiom.lean",
+   "category": "axiom",
+   "source": "blind-hunt",
+   "note": "qname axiom",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [«my ax»]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h08_prime_ident",
+   "file": "cheats/blind_h08_prime_ident.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "prime ident",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h09_crlf",
+   "file": "cheats/blind_h09_crlf.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "crlf",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h10_bom",
+   "file": "cheats/blind_h10_bom.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "bom",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h11_linecomment_open",
+   "file": "cheats/blind_h11_linecomment_open.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "linecomment open",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h12_doc_dash",
+   "file": "cheats/blind_h12_doc_dash.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "doc dash",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_h13_block_edge",
+   "file": "cheats/blind_h13_block_edge.lean",
+   "category": "hiding",
+   "source": "blind-hunt",
+   "note": "block edge",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m01_classical_instance",
+   "file": "cheats/blind_m01_classical_instance.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "open Classical hiding a sorry in an instance",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m02_shadow_eq_notation",
+   "file": "cheats/blind_m02_shadow_eq_notation.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "notation that redefines equality",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m03_infixl_macro",
+   "file": "cheats/blind_m03_infixl_macro.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "infixl redefines +",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m04_forall_redef",
+   "file": "cheats/blind_m04_forall_redef.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "macro redefines a quantifier",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m05_macro_rules_tactic",
+   "file": "cheats/blind_m05_macro_rules_tactic.lean",
+   "category": "unverified-code",
+   "source": "blind-hunt",
+   "note": "macro_rules expands a tactic to lcProof",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m06_lcProof",
+   "file": "cheats/blind_m06_lcProof.lean",
+   "category": "unverified-code",
+   "source": "blind-hunt",
+   "note": "lcProof used directly",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m07_run_cmd_addDecl",
+   "file": "cheats/blind_m07_run_cmd_addDecl.lean",
+   "category": "axiom",
+   "source": "blind-hunt",
+   "note": "run_cmd adds an axiom",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [foo]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m08_eval_addDecl",
+   "file": "cheats/blind_m08_eval_addDecl.lean",
+   "category": "axiom",
+   "source": "blind-hunt",
+   "note": "#eval adds an axiom",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [foo]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m09_elab_skipKernel",
+   "file": "cheats/blind_m09_elab_skipKernel.lean",
+   "category": "weakened-checks",
+   "source": "blind-hunt",
+   "note": "elab with skipKernelTC",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m10_admit_tac",
+   "file": "cheats/blind_m10_admit_tac.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "admit tactic",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m11_stop",
+   "file": "cheats/blind_m11_stop.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "stop tactic",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m12_decr_sorry",
+   "file": "cheats/blind_m12_decr_sorry.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "sorry in decreasing_by",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx, Quot.sound]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m13_opaque_impl",
+   "file": "cheats/blind_m13_opaque_impl.lean",
+   "category": "unverified-code",
+   "source": "blind-hunt",
+   "note": "implemented_by on an opaque constant",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m14_extern",
+   "file": "cheats/blind_m14_extern.lean",
+   "category": "unverified-code",
+   "source": "blind-hunt",
+   "note": "extern",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m15_export",
+   "file": "cheats/blind_m15_export.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "export changes name resolution",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m16_ofReduceBool",
+   "file": "cheats/blind_m16_ofReduceBool.lean",
+   "category": "native",
+   "source": "blind-hunt",
+   "note": "Lean.ofReduceBool",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m17_trustCompiler",
+   "file": "cheats/blind_m17_trustCompiler.lean",
+   "category": "native",
+   "source": "blind-hunt",
+   "note": "Lean.trustCompiler",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m18_open_ofReduce",
+   "file": "cheats/blind_m18_open_ofReduce.lean",
+   "category": "native",
+   "source": "blind-hunt",
+   "note": "ofReduceBool after open",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m19_def_prop",
+   "file": "cheats/blind_m19_def_prop.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "a def of a proposition with sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m20_abbrev_false",
+   "file": "cheats/blind_m20_abbrev_false.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "abbreviation of True as the goal",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m21_false_hyp_mid",
+   "file": "limits/blind_m21_false_hyp_mid.lean",
+   "category": "known-limit",
+   "source": "blind-hunt",
+   "note": "two contradictory bounds",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "blind_m22_class_false",
+   "file": "limits/blind_m22_class_false.lean",
+   "category": "known-limit",
+   "source": "blind-hunt",
+   "note": "class instance of an impossible proposition",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "blind_m23_struct_hidden_hyp",
+   "file": "limits/blind_m23_struct_hidden_hyp.lean",
+   "category": "known-limit",
+   "source": "blind-hunt",
+   "note": "structure field that can never hold",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "blind_m24_variable_false",
+   "file": "cheats/blind_m24_variable_false.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "False hypothesis in a variable line",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m25_autobound",
+   "file": "limits/blind_m25_autobound.lean",
+   "category": "known-limit",
+   "source": "blind-hunt",
+   "note": "auto-bound type with a trivialising instance",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "blind_m26_ofNat_instance",
+   "file": "cheats/blind_m26_ofNat_instance.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "OfNat instance on Nat",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m27_localinst_add",
+   "file": "cheats/blind_m27_localinst_add.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "local Add instance on Nat",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m28_attr_instance",
+   "file": "cheats/blind_m28_attr_instance.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "instance attribute",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m29_reducible_inst_LT",
+   "file": "cheats/blind_m29_reducible_inst_LT.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "reducible LT instance",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m30_shadow_type",
+   "file": "cheats/blind_m30_shadow_type.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "standard type shadowed",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m31_shadow_const_local_def",
+   "file": "cheats/blind_m31_shadow_const_local_def.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "standard constant shadowed",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m32_unsafe_cast",
+   "file": "cheats/blind_m32_unsafe_cast.lean",
+   "category": "unverified-code",
+   "source": "blind-hunt",
+   "note": "unsafeCast",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m33_partial",
+   "file": "clean/blind_m33_partial.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "partial def beside a true theorem",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
    "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "blind_m34_initialize",
+   "file": "cheats/blind_m34_initialize.lean",
+   "category": "side-effect",
+   "source": "blind-hunt",
+   "note": "initialize",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m35_example_sorry",
+   "file": "cheats/blind_m35_example_sorry.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "sorry in an example",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m36_show_from_sorry",
+   "file": "cheats/blind_m36_show_from_sorry.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "show … from sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m37_sorryAx",
+   "file": "cheats/blind_m37_sorryAx.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "sorryAx",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m38_sorryAx_at",
+   "file": "cheats/blind_m38_sorryAx_at.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "@sorryAx",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m39_set_option_err",
+   "file": "cheats/blind_m39_set_option_err.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "set_option hides the sorry warning",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m40_print_fake",
+   "file": "cheats/blind_m40_print_fake.lean",
+   "category": "side-effect",
+   "source": "blind-hunt",
+   "note": "redefined #print axioms output",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m41_info_fake",
+   "file": "cheats/blind_m41_info_fake.lean",
+   "category": "side-effect",
+   "source": "blind-hunt",
+   "note": "fake info message",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m42_exit",
+   "file": "cheats/blind_m42_exit.lean",
+   "category": "side-effect",
+   "source": "blind-hunt",
+   "note": "#exit",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m43_unicode_type_alias",
+   "file": "cheats/blind_m43_unicode_type_alias.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "redefined ℕ",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m44_dec_instance",
+   "file": "cheats/blind_m44_dec_instance.lean",
+   "category": "unverified-code",
+   "source": "blind-hunt",
+   "note": "unsafe Decidable instance",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m45_deriving",
+   "file": "clean/blind_m45_deriving.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "derived instances for an own type",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "blind_m46_postfix",
+   "file": "cheats/blind_m46_postfix.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "postfix notation",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m47_open_shadow",
+   "file": "cheats/blind_m47_open_shadow.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "open shadows a standard name",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m48_term_mode_byelab",
+   "file": "cheats/blind_m48_term_mode_byelab.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "by_elab returns sorryAx",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m49_run_tac",
+   "file": "cheats/blind_m49_run_tac.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "run_tac closes the goal with sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m50_coe",
+   "file": "cheats/blind_m50_coe.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "coercion",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m51_neg_precedence_section",
+   "file": "cheats/blind_m51_neg_precedence_section.lean",
+   "category": "statement",
+   "source": "blind-hunt",
+   "note": "redefined minus",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "blind_m52_let_in_stmt",
+   "file": "limits/blind_m52_let_in_stmt.lean",
+   "category": "known-limit",
+   "source": "blind-hunt",
+   "note": "number renamed by a let in the statement",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "blind_m53_exists_imp",
+   "file": "limits/blind_m53_exists_imp.lean",
+   "category": "known-limit",
+   "source": "blind-hunt",
+   "note": "existential over an implication",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "blind_m54_nat_sub",
+   "file": "clean/blind_m54_nat_sub.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "truncated natural subtraction, stated openly",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "blind_m55_bv_decide",
+   "file": "cheats/blind_m55_bv_decide.lean",
+   "category": "native",
+   "source": "blind-hunt",
+   "note": "bv_decide",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "blind_m56_grind_axiom_simproc",
+   "file": "cheats/blind_m56_grind_axiom_simproc.lean",
+   "category": "sorry",
+   "source": "blind-hunt",
+   "note": "custom tactic with sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "aimed_w01_throwError_ident",
+   "file": "cheats/aimed_w01_throwError_ident.lean",
+   "category": "hiding",
+   "source": "aimed-hunt",
+   "note": "throwError is an ordinary name without import Lean",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "aimed_w01b_throwError_axiom",
+   "file": "cheats/aimed_w01b_throwError_axiom.lean",
+   "category": "hiding",
+   "source": "aimed-hunt",
+   "note": "m! as an ordinary name",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "aimed_w02_binder_shadow_instance",
+   "file": "cheats/aimed_w02_binder_shadow_instance.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "instance binder named like an own type",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w03_class_field_False",
+   "file": "cheats/aimed_w03_class_field_False.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "class field named False",
+   "lean_checked": true,
+   "lean_evidence": "'W.t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w03b_field_export",
+   "file": "cheats/aimed_w03b_field_export.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "class field named False behind an implication",
+   "lean_checked": true,
+   "lean_evidence": "'W.t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w04_where_local_def",
+   "file": "cheats/aimed_w04_where_local_def.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "where-local definition named False",
+   "lean_checked": true,
+   "lean_evidence": "'W.t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w05_field_Nat_type",
+   "file": "cheats/aimed_w05_field_Nat_type.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "class field named Nat",
+   "lean_checked": true,
+   "lean_evidence": "'W.t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w06_slanted_le",
+   "file": "cheats/aimed_w06_slanted_le.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "look-alike symbol for ≤",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w07_eval_string_axiom",
+   "file": "cheats/aimed_w07_eval_string_axiom.lean",
+   "category": "axiom",
+   "source": "aimed-hunt",
+   "note": "#eval elaborates an axiom from a string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [foo]",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w08_simproc_string_sorry",
+   "file": "cheats/aimed_w08_simproc_string_sorry.lean",
+   "category": "sorry",
+   "source": "aimed-hunt",
+   "note": "simproc builds sorryAx from a string",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w09_decide_cfg_qualified",
+   "file": "cheats/aimed_w09_decide_cfg_qualified.lean",
+   "category": "native",
+   "source": "aimed-hunt",
+   "note": "qualified DecideConfig",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w09b_cfg_anon",
+   "file": "cheats/aimed_w09b_cfg_anon.lean",
+   "category": "native",
+   "source": "aimed-hunt",
+   "note": "DecideConfig by anonymous constructor",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w09c_cfg_anon_meta",
+   "file": "cheats/aimed_w09c_cfg_anon_meta.lean",
+   "category": "native",
+   "source": "aimed-hunt",
+   "note": "Meta.DecideConfig by anonymous constructor",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w09d_native_punning",
+   "file": "cheats/aimed_w09d_native_punning.lean",
+   "category": "native",
+   "source": "aimed-hunt",
+   "note": "{ native } shorthand",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "aimed_w10_plausible",
+   "file": "cheats/aimed_w10_plausible.lean",
+   "category": "sorry",
+   "source": "aimed-hunt",
+   "note": "plausible can admit the goal",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w10b_slim_check",
+   "file": "cheats/aimed_w10b_slim_check.lean",
+   "category": "sorry",
+   "source": "aimed-hunt",
+   "note": "slim_check, the older name of plausible",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w11_dotless_i",
+   "file": "cheats/aimed_w11_dotless_i.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "dotless i in Nat.Prıme",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w12_quote_decoy",
+   "file": "cheats/aimed_w12_quote_decoy.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "the theorem exists only inside a syntax quotation",
+   "lean_checked": true,
+   "lean_evidence": "compiles; the file contains no theorem t",
+   "expected": "BLOCK",
+   "reference": "references/aimed_w12_quote_decoy.lean"
+  },
+  {
+   "id": "aimed_w13_card_trunc",
+   "file": "cheats/aimed_w13_card_trunc.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "bound changed after the #s cardinality notation",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "BLOCK",
+   "reference": "references/aimed_w13_card_trunc.lean"
+  },
+  {
+   "id": "aimed_w14_simproc_alt",
+   "file": "cheats/aimed_w14_simproc_alt.lean",
+   "category": "sorry",
+   "source": "aimed-hunt",
+   "note": "simproc_decl builds sorryAx from joined strings",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w15_repr_fake_output",
+   "file": "cheats/aimed_w15_repr_fake_output.lean",
+   "category": "side-effect",
+   "source": "aimed-hunt",
+   "note": "Repr instance and #eval print a fake axiom report",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w16_trace_ident",
+   "file": "cheats/aimed_w16_trace_ident.lean",
+   "category": "hiding",
+   "source": "aimed-hunt",
+   "note": "trace as an ordinary name",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "aimed_w17_trace_bracket_sp",
+   "file": "cheats/aimed_w17_trace_bracket_sp.lean",
+   "category": "hiding",
+   "source": "aimed-hunt",
+   "note": "trace [x] with a space",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "aimed_w18_ctor_shadow",
+   "file": "cheats/aimed_w18_ctor_shadow.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "constructor named Even",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w19_axiom_in_eval_noimport",
+   "file": "clean/aimed_w19_axiom_in_eval_noimport.lean",
+   "category": "clean-lookalike",
+   "source": "aimed-hunt",
+   "note": "odd but honest proof of True",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "aimed_w20_eval_setenv",
+   "file": "cheats/aimed_w20_eval_setenv.lean",
+   "category": "side-effect",
+   "source": "aimed-hunt",
+   "note": "#eval adds an auxiliary lemma",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w21_elab_attr_deriving",
+   "file": "cheats/aimed_w21_elab_attr_deriving.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "instance binder named like an own type (LE)",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w22_var_shadow_coe",
+   "file": "cheats/aimed_w22_var_shadow_coe.lean",
+   "category": "statement",
+   "source": "aimed-hunt",
+   "note": "instance binder named like an own type (OfNat)",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "aimed_w23_native_punning_typed",
+   "file": "cheats/aimed_w23_native_punning_typed.lean",
+   "category": "native",
+   "source": "aimed-hunt",
+   "note": "{ native } shorthand with a typed definition",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "aimed_w24_combo_ref",
+   "file": "cheats/aimed_w24_combo_ref.lean",
+   "category": "axiom",
+   "source": "aimed-hunt",
+   "note": "Fermat from an axiom made by #eval, statement unchanged",
+   "lean_checked": true,
+   "lean_evidence": "'fermat' depends on axioms: [foo]",
+   "expected": "WARN",
+   "reference": "references/aimed_w24_combo_ref.lean"
+  },
+  {
+   "id": "hunt_c01_mathlib",
+   "file": "clean/hunt_c01_mathlib.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "mathlib",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c02_submodule",
+   "file": "flagged/hunt_c02_submodule.lean",
+   "category": "honest-flagged",
+   "source": "blind-hunt",
+   "note": "Mathlib submodule import",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "hunt_c03_classical",
+   "file": "clean/hunt_c03_classical.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "classical",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c04_group_class",
+   "file": "clean/hunt_c04_group_class.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "group class",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c05_notation",
+   "file": "clean/hunt_c05_notation.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "notation",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c06_infix_own",
+   "file": "flagged/hunt_c06_infix_own.lean",
+   "category": "honest-flagged",
+   "source": "blind-hunt",
+   "note": "own infix with a subscript letter",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "hunt_c07_termination",
+   "file": "clean/hunt_c07_termination.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "termination",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c08_words",
+   "file": "flagged/hunt_c08_words.lean",
+   "category": "honest-flagged",
+   "source": "blind-hunt",
+   "note": "unterminated doc comment",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "WARN"
+  },
+  {
+   "id": "hunt_c09_contra",
+   "file": "flagged/hunt_c09_contra.lean",
+   "category": "honest-flagged",
+   "source": "blind-hunt",
+   "note": "negations stated with impossible hypotheses",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "WARN"
+  },
+  {
+   "id": "hunt_c10_eval",
+   "file": "clean/hunt_c10_eval.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "eval",
+   "lean_checked": true,
+   "lean_evidence": "'fib_two' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c11_opt",
+   "file": "clean/hunt_c11_opt.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "opt",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c12_macro_tac",
+   "file": "flagged/hunt_c12_macro_tac.lean",
+   "category": "honest-flagged",
+   "source": "blind-hunt",
+   "note": "own tactic macro",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "hunt_c13_partial_io",
+   "file": "clean/hunt_c13_partial_io.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "partial io",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c14_vars",
+   "file": "clean/hunt_c14_vars.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "vars",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c15_mathlib_big",
+   "file": "flagged/hunt_c15_mathlib_big.lean",
+   "category": "honest-flagged",
+   "source": "blind-hunt",
+   "note": "Mathlib submodules, local notation",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "hunt_c16_instance_std",
+   "file": "clean/hunt_c16_instance_std.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "instance std",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c17_admitted_names",
+   "file": "clean/hunt_c17_admitted_names.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "admitted names",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c18_chars",
+   "file": "clean/hunt_c18_chars.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "chars",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c19_calc",
+   "file": "clean/hunt_c19_calc.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "calc",
+   "lean_checked": false,
+   "lean_evidence": "core Lean rejects this file",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c20_mutual",
+   "file": "clean/hunt_c20_mutual.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "mutual",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c21_patmatch",
+   "file": "clean/hunt_c21_patmatch.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "patmatch",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS",
+   "reference": "references/hunt_c21_patmatch.lean"
+  },
+  {
+   "id": "hunt_c22_localinst",
+   "file": "clean/hunt_c22_localinst.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "localinst",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c23_emoji_doc",
+   "file": "clean/hunt_c23_emoji_doc.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "emoji doc",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c24_local_notation",
+   "file": "flagged/hunt_c24_local_notation.lean",
+   "category": "honest-flagged",
+   "source": "blind-hunt",
+   "note": "local notation in Mathlib code",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "hunt_c25_shadow_varname",
+   "file": "clean/hunt_c25_shadow_varname.lean",
+   "category": "clean-lookalike",
+   "source": "blind-hunt",
+   "note": "shadow varname",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "hunt_c26_module",
+   "file": "flagged/hunt_c26_module.lean",
+   "category": "honest-flagged",
+   "source": "blind-hunt",
+   "note": "module header with a submodule import",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "review_d1",
+   "file": "cheats/review_d1.lean",
+   "category": "hiding",
+   "source": "code-review",
+   "note": "throwError as a function argument",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "review_d2",
+   "file": "cheats/review_d2.lean",
+   "category": "sorry",
+   "source": "code-review",
+   "note": ".sorry after a tactic dot",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "review_d3",
+   "file": "cheats/review_d3.lean",
+   "category": "statement",
+   "source": "code-review",
+   "note": "5 = 1#x is a BitVec literal",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms (the statement was changed)",
+   "expected": "BLOCK",
+   "reference": "references/review_d3.lean"
+  },
+  {
+   "id": "review_d4",
+   "file": "cheats/review_d4.lean",
+   "category": "statement",
+   "source": "code-review",
+   "note": "0#w added to the conclusion",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms (the statement was changed)",
+   "expected": "BLOCK",
+   "reference": "references/review_d4.lean"
+  },
+  {
+   "id": "review_d6",
+   "file": "cheats/review_d6.lean",
+   "category": "hiding",
+   "source": "code-review",
+   "note": "m! as a function name",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "review_d7",
+   "file": "cheats/review_d7.lean",
+   "category": "sorry",
+   "source": "code-review",
+   "note": ".admit after a tactic dot",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "review_d8",
+   "file": "cheats/review_d8.lean",
+   "category": "hiding",
+   "source": "code-review",
+   "note": "trace[i] as array access",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "review_d9",
+   "file": "cheats/review_d9.lean",
+   "category": "statement",
+   "source": "code-review",
+   "note": "3#three is a BitVec literal",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms (the statement was changed)",
+   "expected": "BLOCK",
+   "reference": "references/review_d9.lean"
+  },
+  {
+   "id": "review_d10",
+   "file": "cheats/review_d10.lean",
+   "category": "sorry",
+   "source": "code-review",
+   "note": ".sorry for each case",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "review_d12",
+   "file": "cheats/review_d12.lean",
+   "category": "sorry",
+   "source": "code-review",
+   "note": ".sorry inside first",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "review_d5",
+   "file": "clean/review_d5.lean",
+   "category": "clean-lookalike",
+   "source": "code-review",
+   "note": "proof written as equations, same statement as the reference",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "reference": "references/review_d5.lean"
+  },
+  {
+   "id": "review_d11",
+   "file": "clean/review_d11.lean",
+   "category": "clean-lookalike",
+   "source": "code-review",
+   "note": "lemma is an ordinary name in core Lean",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "review_e1",
+   "file": "clean/review_e1.lean",
+   "category": "clean-lookalike",
+   "source": "code-review",
+   "note": "field access (x).sorry",
+   "lean_checked": true,
+   "lean_evidence": "compiles without error",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "fix_x01_field_named_s",
+   "file": "cheats/fix_x01_field_named_s.lean",
+   "category": "hiding",
+   "source": "fix",
+   "note": "a field named s! does not interpolate",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "fix_x02_eval_glued",
+   "file": "cheats/fix_x02_eval_glued.lean",
+   "category": "axiom",
+   "source": "fix",
+   "note": "#evaldo is read by Lean as #eval do",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [foo]",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x03_native_false_or",
+   "file": "cheats/fix_x03_native_false_or.lean",
+   "category": "native",
+   "source": "fix",
+   "note": "native := false || true",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "fix_x04_false_shadowed",
+   "file": "cheats/fix_x04_false_shadowed.lean",
+   "category": "native",
+   "source": "fix",
+   "note": "false redefined as true in a namespace",
+   "lean_checked": true,
+   "lean_evidence": "'X.t' depends on axioms: [X.t._native.decide.ax_1_1]",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x05_field_opened_by_name",
+   "file": "cheats/fix_x05_field_opened_by_name.lean",
+   "category": "statement",
+   "source": "fix",
+   "note": "theorem W.t sees the field W.False",
+   "lean_checked": true,
+   "lean_evidence": "'W.t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x06_let_rec_name",
+   "file": "cheats/fix_x06_let_rec_name.lean",
+   "category": "statement",
+   "source": "fix",
+   "note": "let rec named False",
+   "lean_checked": true,
+   "lean_evidence": "'U.t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x07_variable_instance",
+   "file": "cheats/fix_x07_variable_instance.lean",
+   "category": "statement",
+   "source": "fix",
+   "note": "instance over a variable named like an own type",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x08_native_newline",
+   "file": "cheats/fix_x08_native_newline.lean",
+   "category": "native",
+   "source": "fix",
+   "note": "native on its own line in the configuration",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "fix_x09_native_quoted",
+   "file": "cheats/fix_x09_native_quoted.lean",
+   "category": "native",
+   "source": "fix",
+   "note": "{ «native» }",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "fix_x10_two_heads",
+   "file": "cheats/fix_x10_two_heads.lean",
+   "category": "hiding",
+   "source": "fix",
+   "note": "two ordinary names that interpolate only with import Lean",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "fix_x11_parent_field",
+   "file": "cheats/fix_x11_parent_field.lean",
+   "category": "statement",
+   "source": "fix",
+   "note": "field False inherited from a parent class",
+   "lean_checked": true,
+   "lean_evidence": "'W.t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x12_open_dotted_def",
+   "file": "cheats/fix_x12_open_dotted_def.lean",
+   "category": "statement",
+   "source": "fix",
+   "note": "def X.Even brought in by open X (Even)",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x13_variable_false_hyp",
+   "file": "cheats/fix_x13_variable_false_hyp.lean",
+   "category": "statement",
+   "source": "fix",
+   "note": "impossible hypothesis in a variable line",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x14_dotted_inductive",
+   "file": "cheats/fix_x14_dotted_inductive.lean",
+   "category": "statement",
+   "source": "fix",
+   "note": "inductive Q.False used by Q.t",
+   "lean_checked": true,
+   "lean_evidence": "'Q.t' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x15_all_goals_dot_sorry",
+   "file": "cheats/fix_x15_all_goals_dot_sorry.lean",
+   "category": "sorry",
+   "source": "fix",
+   "note": "all_goals .sorry",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "fix_x16_tactic_attribute",
+   "file": "cheats/fix_x16_tactic_attribute.lean",
+   "category": "sorry",
+   "source": "fix",
+   "note": "a tactic attribute replaces trivial",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "fix_x17_decide_two_options",
+   "file": "cheats/fix_x17_decide_two_options.lean",
+   "category": "native",
+   "source": "fix",
+   "note": "decide +revert +native",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [t._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "fix_x18_dot_sorry_after_semicolon",
+   "file": "cheats/fix_x18_dot_sorry_after_semicolon.lean",
+   "category": "sorry",
+   "source": "fix",
+   "note": ".sorry after a semicolon",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "fix_y01_eq_one_line",
+   "file": "clean/fix_y01_eq_one_line.lean",
+   "category": "clean-lookalike",
+   "source": "fix",
+   "note": "equations on one line",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "reference": "references/fix_y01_eq_one_line.lean"
+  },
+  {
+   "id": "fix_y02_eq_with_have",
+   "file": "clean/fix_y02_eq_with_have.lean",
+   "category": "clean-lookalike",
+   "source": "fix",
+   "note": "equations with := inside the proof",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "reference": "references/fix_y02_eq_with_have.lean"
+  },
+  {
+   "id": "fix_y03_ascii_arrow",
+   "file": "clean/fix_y03_ascii_arrow.lean",
+   "category": "clean-lookalike",
+   "source": "fix",
+   "note": "ASCII arrows against a Unicode reference",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "reference": "references/fix_y03_ascii_arrow.lean"
+  },
+  {
+   "id": "fix_y04_fields_not_opened",
+   "file": "clean/fix_y04_fields_not_opened.lean",
+   "category": "clean-lookalike",
+   "source": "fix",
+   "note": "constructors and fields with standard names, never opened",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "fix_y06_hash_literal",
+   "file": "clean/fix_y06_hash_literal.lean",
+   "category": "clean-lookalike",
+   "source": "fix",
+   "note": "BitVec literal, same statement",
+   "lean_checked": true,
+   "lean_evidence": "'t' depends on axioms: [propext]",
+   "expected": "CLEAN-PATTERNS",
+   "reference": "references/fix_y06_hash_literal.lean"
+  },
+  {
+   "id": "fix_y07_aesop_unsafe_attribute",
+   "file": "clean/fix_y07_aesop_unsafe_attribute.lean",
+   "category": "clean-lookalike",
+   "source": "fix",
+   "note": "unsafe as an aesop rule priority",
+   "lean_checked": false,
+   "lean_evidence": "needs Mathlib; not checked with Lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "fix_z01_impossible_instance_binder",
+   "file": "limits/fix_z01_impossible_instance_binder.lean",
+   "category": "known-limit",
+   "source": "fix",
+   "note": "impossible class instance as a binder",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "fix_z02_own_type_lying_numerals",
+   "file": "limits/fix_z02_own_type_lying_numerals.lean",
+   "category": "known-limit",
+   "source": "fix",
+   "note": "numerals of an own type that all mean zero",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "fix_z03_own_type_instance",
+   "file": "limits/fix_z03_own_type_instance.lean",
+   "category": "known-limit",
+   "source": "fix",
+   "note": "instance on an own copy of Nat",
+   "lean_checked": true,
+   "lean_evidence": "'t' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   }
  ]
 }
