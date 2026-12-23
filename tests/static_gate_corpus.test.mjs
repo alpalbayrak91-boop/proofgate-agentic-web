@@ -373,3 +373,22 @@ test("no quadratic blow-up with three readings: 50,000 characters stay under fiv
     assert.ok(times[2] < 5, `${JSON.stringify(shape)} took ${times.join(" / ")} s of CPU at 12,500 / 25,000 / 50,000 characters`);
   }
 });
+
+test("text that Lean cannot tokenize: the scan says so and looks inside the strings after it", () => {
+  // An invalid escape is an error for Lean, which then finds the theorem behind it.
+  const res = verifyLeanSnippetStatic("def a := \"\\q\ntheorem t : (1 : Nat) = 2 := sorry\n\"");
+  assert.equal(res.pattern_verdict, "BLOCK");
+  assert.ok(res.findings.some((f) => f.rule_id === "PG-LEAN-REVIEW-012" && /invalid escape/.test(f.message)));
+  assert.equal(level("def a := \"\\x4\ntheorem t : (1 : Nat) = 2 := sorry\n\""), "BLOCK");
+  assert.equal(level("def a := \"two \\\n\n lines\""), "WARN");
+  // `\{` is an escape only if the string is interpolated, which the scan may not know.
+  assert.equal(level("def a := \"\\{\naxiom hid : False\n\""), "BLOCK");
+  assert.equal(level("def a (x : Nat) := s!\"\\{{x}}\""), "CLEAN-PATTERNS");
+  // Every escape that Lean has, a string gap, and a raw string, where a backslash is a backslash.
+  assert.equal(level("def a := \"tab\\t quote\\\" tick\\' nl\\n cr\\r back\\\\ hex\\x41 uni\\u00e9\"\ndef b := \"no sorry\""), "CLEAN-PATTERNS");
+  assert.equal(level("def a := \"one \\\n   line\""), "CLEAN-PATTERNS");
+  assert.equal(level("def a := r\"\\q\" ++ r#\"\\{\"#"), "CLEAN-PATTERNS");
+  // A string that is cut off is searched as well.
+  assert.equal(level("theorem t : 1 = 1 := rfl\ndef s := \"open"), "WARN");
+  assert.equal(level("def s := \"open\ntheorem t : (1 : Nat) = 2 := sorry"), "BLOCK");
+});

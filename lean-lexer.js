@@ -51,6 +51,9 @@ const DECLARATIONS = new Set([
 // `s!"…"` and `f!"…"` are syntax of Init. Written without a space, nothing else in Lean can parse them.
 export const SURE_PREFIXES = ["s!", "f!"];
 const SURE = new Set(SURE_PREFIXES);
+// What may follow a backslash in a string; `\{` only in an interpolated one. Anything else is an
+// error in Lean, and Lean then goes on reading inside the string.
+const ESCAPE = /^(?:[\\"'rnt]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|\r?\n[ \t]*(?!\r?\n))/;
 
 // `#` commands of core Lean. Lean takes the longest known token, so `#evalx` is `#eval x`.
 const HASH_COMMAND = /^#(?:check_tactic_failure|check_assertions|check_failure|check_tactic|check_simp|check|discr_tree_simp_key|discr_tree_key|dump_async_env_state|eval!|eval|exit|grind_lint|guard_panic|guard_expr|guard_msgs|guard|import_path|info_trees|print|reduce|show_deprecated_modules|synth|time|version|where|widget|with_exporting)/;
@@ -146,8 +149,12 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
   function stringText(start, k, interpolated, span) {
     while (k < src.length) {
       const c = src[k];
-      if (c === "\\") k += 2;
-      else if (c === '"') {
+      if (c === "\\") {
+        if (src[k + 1] === "{") {
+          if (!interpolated) problem("an escaped `{` in a string that may be plain text", k);
+        } else if (!ESCAPE.test(src.slice(k + 1, k + 40))) problem("invalid escape sequence in a string", k);
+        k += 2;
+      } else if (c === '"') {
         push("str", start, k + 1);
         span[1] = k + 1;
         return k + 1;

@@ -165,6 +165,10 @@ function firstShift(a, b) {
   return -1;
 }
 
+// Text of a string as it would read if it were code: nothing in it can open a string, a comment
+// or a «name» of its own.
+const asCode = (tok) => tok.v.replace(/["\\«»\/\n\r-]/g, " ");
+
 // Modules known to import Lean.Message, which defines `m!`. Without one of them `m!` can be a
 // name of the file, and `@[deprecated m!"{"]` is then an attribute with a plain string.
 const DEFINES_M = new Set([
@@ -781,38 +785,41 @@ function isClassicalDecidable({ tokens, decls }, attribute) {
 export function scanLeanPatterns(source) {
   const { plain, each, split, shift } = readingsOf(source);
   const first = scanTokens(plain);
-  if (split < 0) return first;
+  // Lean rejects text that cannot be tokenized (an open string, an escape such as `\q`), and then
+  // looks for the next command from inside the string. So from there on strings may be code too.
+  const broken = plain.problems.length ? Math.min(...plain.problems.map((p) => p.at)) : -1;
+  if (split < 0 && broken < 0) return first;
 
-  // The readings differ, so some string may or may not hold code. A cheat that any reading shows
-  // is reported, and the source is never reported as clean.
+  // Some string may or may not hold code. A cheat that any reading shows is reported, and the
+  // source is never reported as clean.
   const lineOf = (offset) => plain.source.slice(0, offset).split("\n").length;
   const scans = [first, ...each.slice(1).map(scanTokens)];
-  // Advice and tokenizer problems of the other readings add nothing to the finding below.
+  // Advice and tokenizer problems of the other readings add nothing to the findings below.
   const shown = mergeFindings(scans.map((scan, k) =>
     (k === 0 ? scan.findings : scan.findings.filter((f) => f.severity !== "warning" && f.rule_id !== "PG-LEAN-REVIEW-012"))));
-  const findings = [
-    ...first.findings,
-    {
+  const findings = [...first.findings];
+  if (split >= 0) {
+    findings.push({
       rule_id: "PG-LEAN-REVIEW-015",
       severity: "review",
       message: `Ambiguous string interpolation — verify with Lean: the string near line ${lineOf(split)} contains \`{\`, and this scan cannot tell whether Lean reads what follows as code or as text. It scanned both readings; Lean may use a mix of them.`,
-    },
-    ...shown.slice(first.findings.length),
-  ];
+    });
+  }
+  findings.push(...shown.slice(first.findings.length));
   const theorems = [...new Set(scans.flatMap((scan) => scan.theorems))];
-  if (shift >= 0) {
-    // While each such string ends at the same place either way, the readings above show every
-    // token that any mix of them can show. From `shift` on that is no longer so: text that is a
-    // string here can be code if Lean takes one string as code and the next as text. So the names
-    // that are an escape on their own (`sorry`, `axiom`, `native_decide`, …) are also looked for
-    // inside the strings from there on, as the gate did before it had a tokenizer.
-    const text = plain.tokens.filter((tok) => tok.t === "str" && tok.e > shift)
-      .map((tok) => tok.v.replace(/["\\«»\/\n\r-]/g, " ")).join(" , ");
+  // While each ambiguous string ends at the same place either way, the readings above show every
+  // token that any mix of them can show. From `shift` on that is no longer so: text that is a
+  // string here can be code if Lean takes one string as code and the next as text. So the names
+  // that are an escape on their own (`sorry`, `axiom`, `native_decide`, …) are also looked for
+  // inside the strings from there on, as the gate did before it had a tokenizer.
+  const from = Math.min(...[shift, broken].filter((offset) => offset >= 0));
+  if (Number.isFinite(from)) {
+    const text = plain.tokens.filter((tok) => tok.t === "str" && tok.e > from).map(asCode).join(" , ");
     const inStrings = scanTokens(tokenizeLean(text, "plain", { sure: new Set() }));
     scans.push(inStrings);
     for (const f of inStrings.findings) {
       if (f.severity !== "error" || shown.some((s) => s.rule_id === f.rule_id)) continue;
-      findings.push({ ...f, message: `${f.message} (Inside a string at or after line ${lineOf(shift)}, which may be code.)` });
+      findings.push({ ...f, message: `${f.message} (Inside a string at or after line ${lineOf(from)}, which may be code.)` });
     }
   }
   return {
