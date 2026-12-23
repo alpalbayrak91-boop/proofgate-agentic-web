@@ -66,7 +66,7 @@ class SiteActions {
   static verifyLeanSnippetAction() {
     return {
       name: "verify_lean_snippet",
-      description: "Run ProofGate's deterministic client-side Layer-1 static Lean 4 gate on a snippet (detects sorry/admit, native_decide, debug.skipKernelTC, Meta.mkSorry, custom axiom declarations, unsafe/extern, and Trojan BiDi/Tag Unicode) plus optional Layer-2 SpecDiff theorem signature-mutation detection when reference_spec is supplied. Does not run a server-side Lean kernel.",
+      description: "Scan a Lean 4 snippet for known cheat patterns (sorry/admit, custom axioms, native_decide and decide +native, disabled kernel checks, unsafe/implemented_by/extern, redefined notation or instances, hidden Unicode) and, when reference_spec is supplied, compare the theorem statement with it (SpecDiff). pattern_verdict is BLOCK, WARN (a person must read the statement) or CLEAN-PATTERNS (no known pattern found). This is a pattern scan, not a proof checker: it never runs Lean, and verdict PASS does not mean the proof is valid. Always report verdict_text and limits.",
       effect: "read",
       inputSchema: {
         type: "object",

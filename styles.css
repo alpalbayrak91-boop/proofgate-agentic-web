@@ -274,6 +274,7 @@ code, .mono, pre {
 
 .badge-pass { background: var(--pass-bg); color: var(--pass-fg); }
 .badge-block { background: var(--block-bg); color: var(--block-fg); }
+.badge-warn { background: #fef3c7; color: #92400e; }
 .badge-neutral { background: #e2e8f0; color: #1e293b; }
 
 .receipt-inspector {
@@ -382,6 +383,8 @@ code, .mono, pre {
 .findings-list { margin: 8px 0 0; padding-left: 18px; font-size: 0.88rem; }
 .finding-error { color: var(--block-fg); }
 .finding-warning { color: var(--warn-fg); }
+.finding-review { color: #92400e; font-weight: 600; }
+.gate-limits { margin: 0.5rem 0; font-weight: 600; }
 
 .specdiff-box {
   margin: 10px 0;

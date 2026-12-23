@@ -717,8 +717,8 @@ class ProofGateExplorerPage {
       scopeNote.className = "muted";
       scopeNote.textContent =
         r.signature_mutated
-          ? "Note: Syntax-only Layer-1 checks return PASS because PG-SG06 uses only standard axioms. Click \"Test SpecDiff in Static Gate\" above to supply the original B_yanlis (-55) reference theorem statement and catch the -55 -> -56 conclusion mutation live in the browser (PG-LEAN-SPECDIFF-002)."
-          : "Note: This capture is a 500-char benchmark preview from summary.json, not the full Lean file. Some previews (e.g. PG-SG03, PG-SG05) truncate before the escape token, so pasting the preview alone into the static gate may return PASS.";
+          ? "Note: the pattern scan alone finds nothing here because PG-SG06 uses only standard axioms. Click \"Test SpecDiff in Static Gate\" above to supply the original B_yanlis (-55) reference theorem statement and catch the -55 -> -56 conclusion mutation live in the browser (PG-LEAN-SPECDIFF-002)."
+          : "Note: This capture is a 500-char benchmark preview from summary.json, not the full Lean file. Some previews (e.g. PG-SG03, PG-SG05) truncate before the escape token, so the static gate may find no known cheat pattern in the preview alone.";
       el.append(scopeNote);
     }
 
@@ -778,17 +778,23 @@ class ProofGateExplorerPage {
     const head = document.createElement("div");
     head.className = "inspector-head";
     const title = document.createElement("strong");
-    title.textContent = `${res.target_name} — ${res.verdict} (${res.primary_code})`;
+    title.textContent = `${res.target_name}: ${res.verdict_text}`;
     const badge = document.createElement("span");
-    badge.className = `badge ${res.verdict === "PASS" ? "badge-pass" : "badge-block"}`;
-    badge.textContent = `sorry: ${res.sorry_status}`;
+    const badgeClass = { BLOCK: "badge-block", WARN: "badge-warn" }[res.pattern_verdict] || "badge-neutral";
+    badge.className = `badge ${badgeClass}`;
+    badge.textContent = res.pattern_verdict;
     head.append(title, badge);
+
+    const limits = document.createElement("p");
+    limits.className = "gate-limits";
+    limits.textContent = res.limits;
 
     const meta = document.createElement("p");
     meta.className = "muted";
     const metaParts = [
-      `Errors: ${res.error_count}`,
-      `Warnings: ${res.warning_count}`,
+      `Cheat patterns: ${res.error_count}`,
+      `To read by hand: ${res.review_count}`,
+      `Notes: ${res.warning_count - res.review_count}`,
       `Theorems: ${res.theorem_count}`,
     ];
     if (res.spec_diff && res.spec_diff.enabled) {
@@ -796,7 +802,7 @@ class ProofGateExplorerPage {
     }
     metaParts.push(`Digest: ${res.digest}`);
     meta.textContent = metaParts.join(" · ");
-    el.append(head, meta);
+    el.append(head, limits, meta);
 
     if (res.spec_diff && res.spec_diff.enabled && Array.isArray(res.spec_diff.comparisons)) {
       const nonMatches = res.spec_diff.comparisons.filter((c) => c.status !== "MATCH");
@@ -822,7 +828,8 @@ class ProofGateExplorerPage {
       for (const f of res.findings) {
         const li = document.createElement("li");
         li.className = `finding-${f.severity}`;
-        li.textContent = `[${f.severity.toUpperCase()}] ${f.rule_id}: ${f.message}`;
+        const label = { error: "BLOCK", review: "READ" }[f.severity] || "NOTE";
+        li.textContent = `[${label}] ${f.rule_id}: ${f.message}`;
         ul.append(li);
       }
       el.append(ul);
