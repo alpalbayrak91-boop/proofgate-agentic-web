@@ -2,7 +2,7 @@
 // Used by both script.js (page UI & local agent actions) and bridge/bridge-actions.js
 // (cross-site read-only bridge frame, which has no page DOM).
 
-import { compareLeanSpecDiff, extractTheoremStatements, scanLeanPatterns } from "./lean-patterns.js";
+import { compareLeanSpecDiff, extractTheoremStatements, hasHiddenCharacters, scanLeanPatterns } from "./lean-patterns.js";
 import { stripLeanComments } from "./lean-lexer.js";
 
 export { compareLeanSpecDiff, extractTheoremStatements, stripLeanComments };
@@ -140,11 +140,6 @@ export async function verifyReceiptJsonBundle(rawJsonText, expectedRoot = "") {
   };
 }
 
-const HIDDEN_CHARACTER_RE = /[\u00AD\u061C\u202A-\u202E\u2060-\u2064\u2066-\u2069\u200B-\u200F\uFEFF\u{E0000}-\u{E007F}]/u;
-
-// A zero-width joiner between two pictographs only builds a composed emoji (👨‍💻); it hides nothing.
-const EMOJI_JOINER_RE = /(?<=\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*)\u200D(?=\p{Extended_Pictographic})/gu;
-
 // Reported with every static-gate result. The gate looks for known patterns; it never runs Lean.
 export const GATE_LIMITS = "Pattern scan, not a proof checker; run Lean + #print axioms.";
 export const VERDICT_TEXT = {
@@ -172,11 +167,11 @@ export function verifyLeanSnippetStatic(code, targetName = "snippet.lean", refer
   }
 
   const { findings, facts, theorems } = scanLeanPatterns(raw);
-  if (HIDDEN_CHARACTER_RE.test(raw.replace(/^\uFEFF/, "").replace(EMOJI_JOINER_RE, ""))) {
+  if (hasHiddenCharacters(raw)) {
     findings.unshift({
       rule_id: "PG-LEAN-UNICODE-001",
       severity: "error",
-      message: "Contains invisible BiDi override, zero-width, or Unicode Tag characters (Trojan Source risk).",
+      message: "Contains invisible BiDi override, zero-width, or Unicode Tag characters, or a «name» with a character that cannot be seen (Trojan Source risk).",
     });
   }
   const specDiff = compareLeanSpecDiff(refRaw, raw);

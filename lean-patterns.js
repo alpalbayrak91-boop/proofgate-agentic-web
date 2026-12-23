@@ -6,7 +6,7 @@
 //                            theorem says or what the tools report, so a person has to read it
 //   warning -> advice only, no effect on the verdict
 
-import { BRACKETS, CLOSERS, SURE_PREFIXES, endsTerm, isFieldName, tokenizeLean } from "./lean-lexer.js";
+import { BRACKETS, CLOSERS, OPENERS, SURE_PREFIXES, endsTerm, isFieldName, tokenizeLean } from "./lean-lexer.js";
 
 const DEFINITIONS = new Set(["def", "abbrev", "structure", "inductive", "coinductive", "class", "opaque"]);
 const THEOREMS = new Set(["theorem", "lemma"]);
@@ -36,6 +36,8 @@ const NATIVE_TACTICS = new Set(["native_decide", "bv_decide", "bv_decide?", "bv_
 const UNSAFE_CONSTANTS = new Set(["unsafeCast", "unsafeIO", "unsafeBaseIO", "unsafeEIO", "lcProof", "lcUnreachable", "lcAny"]);
 const SORRY_OPTIONS = new Set(["byAsSorry", "proofAsSorry", "terminalTacticsAsSorry"]);
 const SEARCH_TACTICS = new Set(["apply?", "exact?", "rw?", "rw??", "rw_search", "hint", "polyrith", "observe?", "plausible", "slim_check"]);
+// A name that ends in one of these, written directly after a symbol: `x ~msorry` (see the scan).
+const GLUED_ESCAPE = /[^.](sorry|admit|native_decide|axiom)$/;
 
 const ALLOWED_OPTIONS = /^(?:autoImplicit|relaxedAutoImplicit|warningAsError|maxHeartbeats|maxRecDepth|synthInstance\.max(?:Heartbeats|Size)|exponentiation\.threshold|diagnostics(?:\.threshold)?|Elab\.async|linter\..+|pp\..+|trace\..+|profiler(?:\..+)?)$/;
 const ALLOWED_IMPORTS = /^(?:Mathlib|Aesop|Batteries|Qq|ProofWidgets|Plausible|(?:Init|Std|Lean)(?:\..+)?)$/;
@@ -43,7 +45,7 @@ const ALLOWED_IMPORTS = /^(?:Mathlib|Aesop|Batteries|Qq|ProofWidgets|Plausible|(
 const REVIEW_ATTRIBUTES = /^(?:csimp|export|init|instance|default_instance|macro|macro_inline|tactic|term_elab|command_elab|app_unexpander|unexpander|delab|app_delab|unification_hint|.*_(?:parser|elab|parenthesizer|formatter|delab|init)|.*simproc.*|sevalproc|norm_num|positivity|(?:builtin|run)_.*)$/;
 
 const STANDARD_TYPES = new Set([
-  "Nat", "Int", "Rat", "Real", "Complex", "Fin", "Bool", "Prop", "Type", "String", "Char", "List", "Array", "Vector", "BitVec", "Set",
+  "Nat", "Int", "Rat", "Real", "Complex", "Fin", "Bool", "Prop", "Type", "Sort", "String", "Char", "List", "Array", "Vector", "BitVec", "Set",
   "Finset", "Multiset", "Finsupp", "Option", "Unit", "Empty", "True", "False", "Eq", "Ne", "HEq", "And", "Or", "Not", "Iff", "Exists",
   "Subtype", "Prod", "Sum", "Sigma", "Float", "NNReal", "ENNReal", "EReal", "ZMod", "Polynomial", "Matrix",
   "Add", "Sub", "Mul", "Div", "Neg", "Inv", "Mod", "Dvd", "Pow", "HAdd", "HSub", "HMul", "HDiv", "HMod", "HPow", "LT", "LE", "OfNat", "Membership",
@@ -89,10 +91,12 @@ function closeOf(tokens, open) {
 const ASCII_FORMS = { "->": "→", "<-": "←", "<->": "↔", "<=": "≤", ">=": "≥", "/\\": "∧", "\\/": "∨", "=>": "↦", "λ": "fun" };
 
 // Same tokens, same code: whitespace is ignored except where it changes parsing (`f.1` / `f .1`, `xs[i]` / `xs [i]`),
-// and `->` is the same as `→`.
+// and `->` is the same as `→`. A name is compared as it is written. `«Sort»` is a name and `Sort`
+// a keyword, and `_root_.Q.Hard` need not be the `Q.Hard` that the current namespace sees; which
+// words are keywords, and what a name resolves to, is not known here.
 function canonicalTokens(tokens) {
   return tokens.map((tok) => {
-    const text = tok.t === "id" ? tok.n : (tok.t === "sym" && ASCII_FORMS[tok.v]) || tok.v;
+    const text = (tok.t === "sym" && ASCII_FORMS[tok.v]) || tok.v;
     return !tok.sp && tok.t === "sym" && [".", "[", "!"].includes(tok.v) ? `~${text}` : text;
   });
 }
@@ -153,11 +157,12 @@ function firstDifference(a, b) {
   return x.length === y.length ? -1 : (x[shared] || y[shared]).s;
 }
 
-// Start of the first string that ends at a different place in the two readings, or -1. Before it
-// the readings part only inside `{...}` of strings that both see. From it on they disagree about
-// what is a string at all, and reading one string as code and the next as text gives yet other
-// tokens.
+// Start of the first string that ends at a different place in the two readings, or -1. `a` reads
+// strings as text and `b` as code. Before that string they part only inside `{...}` of strings
+// that both see. From it on they disagree about what is a string at all, and reading one string
+// as code and the next as text gives yet other tokens.
 function firstShift(a, b) {
+  if (a === b) return -1;
   const ends = new Map(b.spans.map(([start, end]) => [start, end]));
   for (const [start, end] of a.spans) {
     if (ends.get(start) !== end) return start;
@@ -165,9 +170,70 @@ function firstShift(a, b) {
   return -1;
 }
 
-// Text of a string as it would read if it were code: nothing in it can open a string, a comment
-// or a «name» of its own.
-const asCode = (tok) => tok.v.replace(/["\\«»\/\n\r-]/g, " ");
+const least = (offsets) => offsets.reduce((low, at) => (at >= 0 && (low < 0 || at < low) ? at : low), -1);
+
+// Gluing a quote to the symbol before it usually changes two or three tokens and nothing else:
+// `c=='a'` is `==`, `'a'` or `==`, `'`, `a'`, and both readings go on at the same place. Then a
+// mix of the two choices is made of pieces that one of the readings shows. This returns the first
+// place where that is not so, or -1: the readings part and come together only after a string, a
+// «name» or another such place, or they differ in what is a comment, or never come together.
+// `fresh` and `glued` read strings the same way.
+function firstWildFork(fresh, glued) {
+  if (fresh === glued) return -1;
+  const a = fresh.tokens;
+  const b = glued.tokens;
+  const forks = [...new Set([...fresh.forks, ...glued.forks])].sort((m, n) => m - n);
+  const same = (x, y) => x.s === y.s && x.e === y.e && x.t === y.t;
+  // The first comment that only one of the two readings has.
+  let c = 0;
+  while (c < fresh.comments.length && c < glued.comments.length && fresh.comments[c].join() === glued.comments[c].join()) c += 1;
+  const commentAt = least([fresh.comments[c]?.[0] ?? -1, glued.comments[c]?.[0] ?? -1]);
+  let x = 0;
+  let y = 0;
+  let f = 0;
+  for (;;) {
+    while (x < a.length && y < b.length && same(a[x], b[y])) {
+      x += 1;
+      y += 1;
+    }
+    if (x >= a.length && y >= b.length) return commentAt;
+    const at = Math.min(a[x]?.s ?? Infinity, b[y]?.s ?? Infinity);
+    let text = false;
+    while (x < a.length && y < b.length && !same(a[x], b[y])) {
+      const tok = a[x].s <= b[y].s ? a[x++] : b[y++];
+      if (tok.t === "str" || tok.q) text = true;
+    }
+    const until = x < a.length && y < b.length ? a[x].s : Infinity;
+    // One place lies between the two offsets: the one where the readings part (the quote inside
+    // `p'a'` comes after the start of the name). A second one means more readings than these two.
+    while (f < forks.length && forks[f] < at) f += 1;
+    if (f < forks.length && forks[f] < until) f += 1;
+    if (text || until === Infinity || (f < forks.length && forks[f] < until)) return least([at, commentAt]);
+  }
+}
+
+// Text of a string or a «name» as it would read if it were code: nothing in it can open a string,
+// a comment or a «name» of its own. An `r` before a quote would be the start of a raw string there.
+const asCode = (tok) => tok.v.replace(/r(?=#*")/g, " ").replace(/["\\«»\/\n\r-]/g, " ");
+
+// Text that is no code in this reading and could be code in a mix of the readings: strings,
+// «names», and the parts of a name if a token ends inside it. A name can end before a quote
+// (`a'b'sorry` can be `a`, the character `'b'` and `sorry`) or before a last `r` that starts
+// a raw string (`sorryr"x"`).
+const RAW_START = /#*"/y;
+function textOf(lexed, from) {
+  const out = [];
+  for (const tok of lexed.tokens) {
+    if (tok.e <= from) continue;
+    if (tok.t === "str" || tok.q) out.push(asCode(tok));
+    else if (tok.t === "id") {
+      RAW_START.lastIndex = tok.e;
+      const cut = tok.v.endsWith("r") && RAW_START.test(lexed.source);
+      if (cut || tok.v.includes("'")) out.push((cut ? tok.v.slice(0, -1) : tok.v).replace(/'/g, " "));
+    }
+  }
+  return out;
+}
 
 // Modules known to import Lean.Message, which defines `m!`. Without one of them `m!` can be a
 // name of the file, and `@[deprecated m!"{"]` is then an attribute with a plain string.
@@ -176,43 +242,68 @@ const DEFINES_M = new Set([
   "Lean.CoreM", "Lean.Meta.Basic", "Lean.Elab.Term", "Lean.Elab.Command",
 ]);
 
-// New syntax can turn any string into code or into text, and without Init `s!` is an ordinary name.
-const changesGrammar = ({ tokens }) => isKeyword(tokens[0], "prelude") || (isKeyword(tokens[0], "module") && isKeyword(tokens[1], "prelude")) ||
-  tokens.some((tok) => tok.t === "id" && !tok.q && (SYNTAX_COMMANDS.has(tok.v) || /_parser$/.test(tok.v)));
+// New syntax can add any token and turn any string into code or into text.
+const declaresSyntax = ({ tokens }) => tokens.some((tok) => tok.t === "id" && !tok.q && (SYNTAX_COMMANDS.has(tok.v) || /_parser$/.test(tok.v)));
+// Without Init `s!` is an ordinary name.
+const isPrelude = ({ tokens }) => isKeyword(tokens[0], "prelude") || (isKeyword(tokens[0], "module") && isKeyword(tokens[1], "prelude"));
 
-// Whether `{...}` in a string is code depends on grammar that a tokenizer does not have (see
-// lean-lexer.js), so the source is read more than once:
+// Two things depend on what a tokenizer does not have (see lean-lexer.js), so the source is read
+// more than once.
+//
+// Whether `{...}` in a string is code:
 //   plain   no string holds code, except `s!"…"` and `f!"…"` (and `m!"…"` where Lean defines it)
 //   all     every string holds code
 //   likely  the strings Lean most probably interpolates hold code
-// `plain` and `all` are the two extremes. If their code tokens are equal, no string that has a
-// second reading contains `{`, so every mix of readings gives the same tokens and one scan is
-// exact: `split` is -1. Otherwise `split` is the offset where they part, each reading is scanned,
-// and the caller must not report the source as clean. `shift` is where they stop agreeing on
-// which text is a string (see `firstShift`), or -1.
+// Whether a quote or an `r"` directly after a symbol (and, in a file that declares syntax, a
+// comment marker) starts a token ("fresh", as in the three readings above) or belongs to that symbol:
+//   plainGlued, allGlued   the plain and the all reading with every such place glued
+//
+// These are the extremes of each choice. If all of them give the same code tokens, no place has a
+// second reading that matters, every mix of choices gives those tokens too, and one scan is exact:
+// `split` and `fork` are -1. Otherwise `split` is the offset where the string readings part, `fork`
+// the first place that can be glued, each reading is scanned, and the caller must not report the
+// source as clean. `shift` is where a mix of the choices can first show tokens that none of these
+// readings shows (see `firstShift` and `firstWildFork`), or -1.
 const readings = new Map();
 function readingsOf(source) {
   const key = String(source || "");
   const known = readings.get(key);
   if (known) return known;
-  const all = tokenizeLean(key, "all");
-  const modules = importsOf(all.tokens); // imports come before the first string, so every reading shows them
-  const sure = new Set(SURE_PREFIXES);
-  if (modules.some((m) => DEFINES_M.has(m))) sure.add("m!");
-  let plain = tokenizeLean(key, "plain", { sure });
-  if (changesGrammar(plain) || changesGrammar(all)) plain = tokenizeLean(key, "plain", { sure: new Set() });
-  const split = firstDifference(plain, all);
-  let likely = plain;
-  if (split >= 0) {
-    likely = tokenizeLean(key, "likely", { sure, lean: modules.some((m) => !/^Init(?:\.|$)/.test(m)) });
-    if (firstDifference(likely, plain) < 0) likely = plain;
-    else if (firstDifference(likely, all) < 0) likely = all;
-  }
-  const result = split < 0 ? { plain, likely: plain, all: plain, each: [plain], split, shift: -1 }
-    : { plain, likely, all, each: [...new Set([plain, likely, all])], split, shift: firstShift(plain, all) };
+  let result = readAs(key, false);
+  // Syntax that only one reading shows counts as well: then the file is read again with nothing
+  // taken as known about its tokens.
+  if (result.each.some(declaresSyntax)) result = readAs(key, true);
   if (readings.size >= 4) readings.clear();
   readings.set(key, result);
   return result;
+}
+
+function readAs(key, open) {
+  const all = tokenizeLean(key, "all", { open });
+  const modules = importsOf(all.tokens); // imports come before the first string, so every reading shows them
+  const known = !open && !isPrelude(all);
+  const sure = new Set(known ? SURE_PREFIXES : []);
+  if (known && modules.some((m) => DEFINES_M.has(m))) sure.add("m!");
+  const plain = tokenizeLean(key, "plain", { sure, open });
+  const split = firstDifference(plain, all);
+  let likely = plain;
+  if (split >= 0) {
+    likely = tokenizeLean(key, "likely", { sure, open, lean: modules.some((m) => !/^Init(?:\.|$)/.test(m)) });
+    if (firstDifference(likely, plain) < 0) likely = plain;
+    else if (firstDifference(likely, all) < 0) likely = all;
+  }
+  const fresh = split < 0 ? { plain, likely: plain, all: plain } : { plain, likely, all };
+  // A place that can be glued is one where the two readings differ, so no comparison is needed.
+  const fork = least([plain, likely, all].map(({ forks }) => (forks.length ? forks[0] : -1)));
+  if (fork < 0) {
+    return { ...fresh, plainGlued: fresh.plain, allGlued: fresh.all, each: [...new Set(Object.values(fresh))], split, fork, shift: firstShift(plain, fresh.all) };
+  }
+  const plainGlued = tokenizeLean(key, "plain", { sure, open, glue: "glued" });
+  const everyGlued = tokenizeLean(key, "all", { open, glue: "glued" });
+  // Like is compared with like: the two string readings with each other, and each with its glued twin.
+  const shift = least([firstShift(plain, all), firstShift(plainGlued, everyGlued), firstWildFork(plain, plainGlued), firstWildFork(all, everyGlued)]);
+  const allGlued = firstDifference(plainGlued, everyGlued) < 0 ? plainGlued : everyGlued;
+  return { ...fresh, plainGlued, allGlued, each: [...new Set([...Object.values(fresh), plainGlued, allGlued])], split, fork, shift };
 }
 
 // The scan and the statement comparison both need the declarations of a reading; find them once.
@@ -298,7 +389,8 @@ function parseTokens(lexed) {
         const attr = attributeAt.get(j);
         if (attr) own.push(attr.name);
       }
-      const scope = scopes.filter((s) => s !== null);
+      // `theorem _root_.t` inside `namespace A` declares `t`, not `A.t`.
+      const scope = named && /^(?:_root_|«_root_»)\./.test(tokens[nameAt].v) ? [] : scopes.filter((s) => s !== null);
       const body = tokens.slice(nameAt, end);
       decls.push({
         kind: kw,
@@ -433,7 +525,7 @@ export function compareLeanSpecDiff(referenceSpec, candidateCode) {
   const reference = readingsOf(referenceSpec);
   const candidate = readingsOf(candidateCode);
   const pairs = [];
-  for (const name of ["plain", "likely", "all"]) {
+  for (const name of ["plain", "likely", "all", "plainGlued", "allGlued"]) {
     const pair = [reference[name], candidate[name]];
     const broken = name !== "plain" && pair[1].problems.length > 0;
     if (!broken && !pairs.some((p) => p[0] === pair[0] && p[1] === pair[1])) pairs.push(pair);
@@ -443,7 +535,7 @@ export function compareLeanSpecDiff(referenceSpec, candidateCode) {
   return { ...worst, findings: mergeFindings(results.map((r) => r.findings)) };
 }
 
-const OTHER_READING = "(Found when a string that may be interpolated is read as code.)";
+const OTHER_READING = "(Found in another reading of a string that may be interpolated, or of a quote that may end a symbol.)";
 
 // Findings of the plain reading as they are; what only another reading shows is marked as such.
 function mergeFindings([first, ...others]) {
@@ -783,14 +875,14 @@ function isClassicalDecidable({ tokens, decls }, attribute) {
 
 // Scan a snippet. Returns findings plus the facts the public result reports.
 export function scanLeanPatterns(source) {
-  const { plain, each, split, shift } = readingsOf(source);
+  const { plain, each, split, fork, shift } = readingsOf(source);
   const first = scanTokens(plain);
   // Lean rejects text that cannot be tokenized (an open string, an escape such as `\q`), and then
   // looks for the next command from inside the string. So from there on strings may be code too.
   const broken = plain.problems.length ? Math.min(...plain.problems.map((p) => p.at)) : -1;
-  if (split < 0 && broken < 0) return first;
+  if (split < 0 && fork < 0 && broken < 0) return first;
 
-  // Some string may or may not hold code. A cheat that any reading shows is reported, and the
+  // Some text has more than one reading. A cheat that any reading shows is reported, and the
   // source is never reported as clean.
   const lineOf = (offset) => plain.source.slice(0, offset).split("\n").length;
   const scans = [first, ...each.slice(1).map(scanTokens)];
@@ -805,21 +897,32 @@ export function scanLeanPatterns(source) {
       message: `Ambiguous string interpolation — verify with Lean: the string near line ${lineOf(split)} contains \`{\`, and this scan cannot tell whether Lean reads what follows as code or as text. It scanned both readings; Lean may use a mix of them.`,
     });
   }
+  if (fork >= 0) {
+    findings.push({
+      rule_id: "PG-LEAN-REVIEW-017",
+      severity: "review",
+      message: `Ambiguous token boundary — verify with Lean: near line ${lineOf(fork)} a quote, a raw string or a comment marker comes directly after a symbol, or inside the name that follows one, and this scan cannot tell where Lean ends the token before it (\`⁻¹'\`, \`#'\` and \`~m\` are tokens in some files and not in others). It scanned both readings; Lean may use a mix of them.`,
+    });
+  }
   findings.push(...shown.slice(first.findings.length));
   const theorems = [...new Set(scans.flatMap((scan) => scan.theorems))];
-  // While each ambiguous string ends at the same place either way, the readings above show every
+  // While every string ends at the same place in each reading, the readings above show every
   // token that any mix of them can show. From `shift` on that is no longer so: text that is a
-  // string here can be code if Lean takes one string as code and the next as text. So the names
-  // that are an escape on their own (`sorry`, `axiom`, `native_decide`, …) are also looked for
-  // inside the strings from there on, as the gate did before it had a tokenizer.
+  // string in each of them can be code if Lean takes one choice here and the other there. So the
+  // names that are an escape on their own (`sorry`, `axiom`, `native_decide`, …) are also looked
+  // for inside the strings and «names» of every reading from there on, and in the parts of names
+  // that a token could cut off, as the gate did before it had a tokenizer.
   const from = Math.min(...[shift, broken].filter((offset) => offset >= 0));
   if (Number.isFinite(from)) {
-    const text = plain.tokens.filter((tok) => tok.t === "str" && tok.e > from).map(asCode).join(" , ");
-    const inStrings = scanTokens(tokenizeLean(text, "plain", { sure: new Set() }));
-    scans.push(inStrings);
-    for (const f of inStrings.findings) {
-      if (f.severity !== "error" || shown.some((s) => s.rule_id === f.rule_id)) continue;
-      findings.push({ ...f, message: `${f.message} (Inside a string at or after line ${lineOf(from)}, which may be code.)` });
+    const text = each.flatMap((lexed) => textOf(lexed, from)).join(" , ");
+    // Where a token ends is as open inside that text as outside it.
+    const inText = ["fresh", "glued"].map((glue) => scanTokens(tokenizeLean(text, "plain", { sure: new Set(), glue, open: true })));
+    scans.push(...inText);
+    const added = new Set();
+    for (const f of inText.flatMap((scan) => scan.findings)) {
+      if (f.severity !== "error" || added.has(f.rule_id + f.message) || shown.some((s) => s.rule_id === f.rule_id)) continue;
+      added.add(f.rule_id + f.message);
+      findings.push({ ...f, message: `${f.message} (Inside a string or a name at or after line ${lineOf(from)}, which may be code.)` });
     }
   }
   return {
@@ -832,6 +935,42 @@ export function scanLeanPatterns(source) {
     },
     theorems,
   };
+}
+
+// Characters that are not drawn, in the list the gate has always used.
+const HIDDEN_CHARACTER = /[\u00AD\u061C\u202A-\u202E\u2060-\u2064\u2066-\u2069\u200B-\u200F\uFEFF\u{E0000}-\u{E007F}]/gu;
+// A zero-width joiner between two pictographs builds a composed emoji (👨‍💻).
+const EMOJI_JOINER = /(?<=\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*)\u200D(?=\p{Extended_Pictographic})/gu;
+// In a «name» every character counts, also the ones that the list above leaves to comments and
+// strings: variation selectors, fillers, and spaces that are not the ordinary space.
+const UNSEEN_IN_NAME = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Zl}\p{Zp}\t\u2800]|[^\P{Zs} ]/u;
+
+// Is every offset inside a comment or a string literal of this reading? `offsets` is ascending.
+function allInText(lexed, offsets) {
+  const text = [...lexed.comments, ...lexed.tokens.filter((tok) => tok.t === "str").map((tok) => [tok.s, tok.e])].sort((a, b) => a[0] - b[0]);
+  let k = 0;
+  return offsets.every((at) => {
+    while (k < text.length && text[k][1] <= at) k += 1;
+    return k < text.length && text[k][0] <= at;
+  });
+}
+
+// Does the source hold a character that a reader cannot see? The joiner of a composed emoji is
+// let through inside a comment or a string, where it changes no code. In a name it makes a second
+// name that looks like the first (`«ℹℹ»` with and without a joiner), so there nothing is let
+// through, and a reading in which the place is code decides.
+export function hasHiddenCharacters(source) {
+  const src = String(source || "");
+  const joiners = new Set(Array.from(src.matchAll(EMOJI_JOINER), (m) => m.index));
+  const inEmoji = [];
+  for (const m of src.matchAll(HIDDEN_CHARACTER)) {
+    if (m.index === 0 && m[0] === "\uFEFF") continue; // a byte order mark
+    if (!joiners.has(m.index)) return true;
+    inEmoji.push(m.index);
+  }
+  const { each } = readingsOf(src);
+  if (each.some((lexed) => lexed.tokens.some((tok) => tok.q && UNSEEN_IN_NAME.test(tok.v)))) return true;
+  return inEmoji.length > 0 && !each.every((lexed) => allInText(lexed, inEmoji));
 }
 
 function scanTokens(lexed) {
@@ -917,6 +1056,13 @@ function scanTokens(lexed) {
     if (tok.t === "name" || tok.q) {
       if (tok.t === "name" && ["sorry", "admit"].includes(name)) foundSorry(`\`${name}`);
       return;
+    }
+
+    // A token that starts at a symbol can end inside the name after it: with `~m` of Std opened,
+    // `x ~msorry` is `x ~m sorry`. Which tokens exist is not known here, so the name is pointed out.
+    const glued = prev !== undefined && prev.t === "sym" && !tok.sp && !OPENERS.has(prev.v) && GLUED_ESCAPE.exec(tok.v);
+    if (glued) {
+      add("PG-LEAN-REVIEW-018", "review", `The name \`${tok.v}\` comes directly after \`${prev.v}\`. If a token of an opened library or of this file ends inside it (as \`~m\` of Std does), Lean reads \`${glued[1]}\` there.`);
     }
 
     // Keywords: only bare tokens count, so `sorry_free`, `Foo.sorry` and «sorry» are ordinary

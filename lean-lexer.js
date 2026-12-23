@@ -3,36 +3,66 @@
 // It follows the token rules in Lean's own `src/lean/Lean/Parser/Basic.lean` and
 // `StrInterpolation.lean`, so that text inside comments and string literals is never mistaken for
 // code, and code is never mistaken for a comment or a string. It is a tokenizer, not a parser: it
-// has no grammar, no environment and no knowledge of tokens added by imported modules.
+// has no grammar, no environment and no token table.
 //
-// One thing cannot be settled without a grammar: whether `{...}` inside a string literal is code.
-// `dbg_trace "{"` is interpolated as a term and plain text as a tactic. `throwError "{"` is
-// interpolated only where `throwError` is Lean's macro. `x |>.s! "{"` calls a function named `s!`.
-// A macro of the file can do either. So the reading is a parameter, and the caller scans more than
-// one (`readingsOf` in lean-patterns.js):
-//   "plain"   no string holds code, except one that Lean interpolates wherever it accepts it:
-//             `s!"…"` or `f!"…"` with the quote directly after the name (`sure`)
-//   "all"     every string holds code, except raw strings
-//   "likely"  the strings after the names listed below hold code. This is the reading Lean most
-//             probably takes; it is a guess, and nothing depends on it being right.
-// A function `(n) => boolean` decides for the n-th string that is not sure (used by the tests).
+// Two things cannot be settled without them. Each is a parameter, and the caller scans more than
+// one reading (`readingsOf` in lean-patterns.js).
+//
+// 1. Whether `{...}` inside a string literal is code. `dbg_trace "{"` is interpolated as a term and
+//    plain text as a tactic. `throwError "{"` is interpolated only where `throwError` is Lean's
+//    macro. `x |>.s! "{"` calls a function named `s!`. A macro of the file can do either.
+//      "plain"   no string holds code, except one that Lean interpolates wherever it accepts it:
+//                `s!"…"` or `f!"…"` with the quote directly after the name (`sure`)
+//      "all"     every string holds code, except raw strings
+//      "likely"  the strings after the names listed below hold code. This is the reading Lean most
+//                probably takes; it is a guess, and nothing depends on it being right.
+//    A function `(n) => boolean` decides for the n-th string that is not sure (used by the tests).
+//
+// 2. Where a token ends. Lean takes the longest entry of its token table, and that table depends
+//    on the imports, on `open` and on the syntax of the file. `w⁻¹'"'` is `⁻¹` and the character
+//    `'"'` in core Lean, and `⁻¹'` and an open string with Mathlib. `5#'('"'` is `#`, the
+//    character `'('` and an open string, or after `open BitVec` the token `#'`, `(` and the
+//    character `'"'`. So text that could start a token of its own directly after a symbol is read
+//    both ways (`glue`):
+//      "fresh"  it starts a token: a character literal or a raw string. This is what Lean does
+//               when no longer token applies.
+//      "glued"  its first character belongs to what is before it: the quote is the end of an
+//               operator, and so is the `r` (or it is a field name), with an ordinary string after it.
+//    A token can also end inside the name that follows a symbol: `~m` of Std is one, so that
+//    `x ~mr"\"` holds a raw string and `x ~m'"'` a character. For a name directly after a symbol,
+//    "fresh" reads the whole name, and "glued" ends it before a quote that can start a character
+//    literal, or before a last `r` that can start a raw string.
+//    A function `(n) => boolean` decides for the n-th such place. `forks` lists them. After `(`,
+//    `[`, `{`, `⟨` and `,` the text always starts a token: no token of core Lean goes on after
+//    one of them with a quote or a letter (checked against the token table of Lean 4.37.1 with Std
+//    loaded; for other libraries it is an assumption).
+//    With `open` nothing is taken as known about the tokens, because the file declares syntax:
+//    those five are places like any other, and a comment marker directly after a symbol or a name
+//    is one too. `1 ⊹--2` is no comment if the file declares `⊹-`.
 //
 // Token: { t, v, n, q, s, e, nl, sp }
 //   t   "id" | "name" (`foo) | "num" | "str" | "char" | "sym"
 //   v   source text          n  normalized identifier («» removed where redundant, `_root_.` dropped)
 //   q   true if any component was written with «...» (a quoted identifier is never a keyword)
 //   s,e source offsets       nl first token on its line     sp whitespace or comment before it
+// `n` is for the rules, which must find a name however it is written. Statements are compared by `v`.
 
 const ID_FIRST = /[A-Za-z_α-κμ-ωΑ-ΟΡ΢Τ-Ωϊ-ϻἀ-῾℀-⅏\u{1d49c}-\u{1d59f}À-ÖØ-öø-ÿĀ-ſ]/u;
 const ID_REST = /[A-Za-z0-9_'!?α-κμ-ωΑ-ΟΡ΢Τ-Ωϊ-ϻἀ-῾℀-⅏\u{1d49c}-\u{1d59f}À-ÖØ-öø-ÿĀ-ſ₀-₉ₐ-ₜᵢ-ᵪⱼ]/u;
 
-// Multi-character tokens. `//`, `\/` and `<-` matter most: after them, a following `-` does not
-// open a comment (`{x : Int //-1 < x}` and `<--1` are real code).
+// Multi-character tokens of core Lean. `//`, `\/` and `<-` matter most: after them, a following
+// `-` does not open a comment (`{x : Int //-1 < x}` and `<--1` are real code). Apart from the
+// comment markers they are the only tokens of core Lean with more than one character that end in
+// `-` or `/`. No token that ends in a quote is listed: whether `⁻¹'`, `#'`, `×'` or `]'` is one
+// token is not known here (see `glue` above).
 const SYMBOLS = [
-  "<|>", "|>.", ">>=", "<$>", "<*>", "<->", "&&&", "|||", "^^^", "<<<", ">>>", "~~~", "...", "⁻¹'",
+  "<|>", "|>.", ">>=", "<$>", "<*>", "<->", "&&&", "|||", "^^^", "<<<", ">>>", "~~~", "...",
   ":=", "=>", "->", "<-", "<=", ">=", "!=", "==", "&&", "||", "++", "::", "..", "<|", "|>", "//", "\\/", "/\\",
-  "<;>", ">>", "@[", "×'", "⊕'", "Σ'", "∑'", "∏'", "''", "⁻¹",
+  "<;>", ">>", "@[", "⁻¹",
 ].sort((a, b) => b.length - a.length);
+
+// After one of these a new token starts in every reading, unless the file declares syntax.
+export const OPENERS = new Set(["(", "[", "{", "⟨", ","]);
 
 // Names that Lean's own libraries follow with an interpolated string. Only the "likely" reading
 // uses these lists.
@@ -51,12 +81,17 @@ const DECLARATIONS = new Set([
 // `s!"…"` and `f!"…"` are syntax of Init. Written without a space, nothing else in Lean can parse them.
 export const SURE_PREFIXES = ["s!", "f!"];
 const SURE = new Set(SURE_PREFIXES);
-// What may follow a backslash in a string; `\{` only in an interpolated one. Anything else is an
-// error in Lean, and Lean then goes on reading inside the string.
-const ESCAPE = /^(?:[\\"'rnt]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|\r?\n[ \t]*(?!\r?\n))/;
 
+// The patterns below are sticky: each is tried at one offset of the source, with no limit on how
+// far it reads. (A limit is a second tokenizer rule that Lean does not have.)
+// What may follow a backslash in a string; `\{` only in an interpolated one. A backslash before a
+// line break skips the line break and the indentation after it, but not a second line break.
+// Anything else is an error in Lean, and Lean then goes on reading inside the string.
+const ESCAPE = /[\\"'rnt]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|\r?\n[ \t\r]*(?![ \t\r\n])/y;
+const CHARACTER = /'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[\\"'rnt])|[^\\])'/uy;
+const NUMBER = /0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\.(?=[0-9])[0-9_]+)?(?:[eE][+-]?[0-9]+)?/y;
 // `#` commands of core Lean. Lean takes the longest known token, so `#evalx` is `#eval x`.
-const HASH_COMMAND = /^#(?:check_tactic_failure|check_assertions|check_failure|check_tactic|check_simp|check|discr_tree_simp_key|discr_tree_key|dump_async_env_state|eval!|eval|exit|grind_lint|guard_panic|guard_expr|guard_msgs|guard|import_path|info_trees|print|reduce|show_deprecated_modules|synth|time|version|where|widget|with_exporting)/;
+const HASH_COMMAND = /#(?:check_tactic_failure|check_assertions|check_failure|check_tactic|check_simp|check|discr_tree_simp_key|discr_tree_key|dump_async_env_state|eval!|eval|exit|grind_lint|guard_panic|guard_expr|guard_msgs|guard|import_path|info_trees|print|reduce|show_deprecated_modules|synth|time|version|where|widget|with_exporting)/y;
 
 export const BRACKETS = { "(": ")", "[": "]", "{": "}", "⟨": "⟩", "⦃": "⦄", "@[": "]" };
 export const CLOSERS = new Set(Object.values(BRACKETS));
@@ -72,10 +107,11 @@ export function isFieldName(tokens, k) {
     tokens[k - 2] !== undefined && tokens[k - 2].t !== "num" && endsTerm(tokens[k - 2]);
 }
 
-// `reading` is "plain", "all", "likely" or a function (see the top of this file). `sure` holds the
-// names after which a string is interpolated in every reading. `lean` says whether names that are
-// macros only after `import Lean`, such as `throwError`, count in the "likely" reading.
-export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = true } = {}) {
+// `reading` is "plain", "all", "likely" or a function, and `glue` is "fresh", "glued" or a function
+// (see the top of this file). `sure` holds the names after which a string is interpolated in every
+// reading. `lean` says whether names that are macros only after `import Lean`, such as
+// `throwError`, count in the "likely" reading. `open` says that the tokens of the file are unknown.
+export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = true, glue = "fresh", open = false } = {}) {
   const src = String(source || "");
   const tokens = [];
   const problems = [];
@@ -83,6 +119,7 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
   const interpolation = []; // brace depth for each open `{` of an interpolated string
   const spans = []; // [start, end] of every string literal, holes included; end is -1 while it is open
   const holders = []; // the span of the string that each open `{` belongs to
+  const forks = []; // offsets where `glue` decided
   let i = 0;
   let nl = true;
   let sp = true;
@@ -91,6 +128,10 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
   let undecided = 0; // strings met so far that are not sure
 
   const charAt = (k) => (k < src.length ? String.fromCodePoint(src.codePointAt(k)) : "");
+  const matchAt = (pattern, k) => {
+    pattern.lastIndex = k;
+    return pattern.exec(src);
+  };
   const problem = (kind, at) => problems.push({ kind, at });
   const push = (t, s, e, extra) => {
     tokens.push({ t, v: src.slice(s, e), n: "", q: false, s, e, nl, sp, ...extra });
@@ -104,6 +145,21 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
     }
   };
 
+  // Can a longer token start in the token `before` and reach into `tok`? Not over a space, not from
+  // a literal, and not from one of the five symbols after which a token always starts. A name can
+  // only grow by characters that no name holds (`foo-`, if the file declares it): `names` asks for that.
+  const follows = (tok, before, names = false) => before !== undefined && !tok.sp &&
+    (before.t === "sym" ? open || !OPENERS.has(before.v) : names && before.t === "id" && !before.v.endsWith("»"));
+
+  // Ask the reading about the place at `at`.
+  const decide = (at) => {
+    forks.push(at);
+    return typeof glue === "function" ? Boolean(glue(forks.length - 1)) : glue === "glued";
+  };
+
+  // The text at i could start a token. Does it belong to the token before it in this reading?
+  const glued = (names) => follows({ sp }, tokens[tokens.length - 1], names) && decide(i);
+
   // Does the string literal that starts here hold code in this reading?
   function holdsCode() {
     const at = tokens.length - 1;
@@ -112,7 +168,8 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
     // After a dot the name is a field or a function, not syntax: `x |>.s! "{"`, `(·.s! "{")`.
     const dotted = dot !== undefined && dot.t === "sym" && (dot.v === "." || dot.v === "|>.");
     const head = prev !== undefined && prev.t === "id" && !prev.q && !dotted ? prev.v : "";
-    if (head && !sp && sure.has(head)) return true;
+    // `≃s!"{"` need not hold the name `s!`: a token that starts at the symbol can end in the `s`.
+    if (head && !sp && sure.has(head) && !follows(prev, dot)) return true;
     undecided += 1;
     if (typeof reading === "function") return Boolean(reading(undecided - 1));
     if (reading !== "likely") return reading === "all";
@@ -152,7 +209,7 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
       if (c === "\\") {
         if (src[k + 1] === "{") {
           if (!interpolated) problem("an escaped `{` in a string that may be plain text", k);
-        } else if (!ESCAPE.test(src.slice(k + 1, k + 40))) problem("invalid escape sequence in a string", k);
+        } else if (!matchAt(ESCAPE, k + 1)) problem("invalid escape sequence in a string", k);
         k += 2;
       } else if (c === '"') {
         push("str", start, k + 1);
@@ -171,10 +228,36 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
     return src.length;
   }
 
-  function identifier(start) {
+  // If `#`s and a `"` start at k, as after the `r` of a raw string: the offset of that quote, else -1.
+  function rawStringStart(k) {
+    while (src[k] === "#") k += 1;
+    return src[k] === '"' ? k : -1;
+  }
+
+  // End of the raw string whose text starts at k: after the first `"` that `hashes` `#` follow.
+  // Every character is looked at once, however many `#` there are.
+  function rawStringEnd(k, hashes) {
+    for (;;) {
+      const quote = src.indexOf('"', k);
+      if (quote < 0) return -1;
+      let n = 0;
+      while (n < hashes && src[quote + 1 + n] === "#") n += 1;
+      if (n === hashes) return quote + 1 + hashes;
+      k = quote + 1 + n;
+    }
+  }
+
+  // With `cuts` the name comes directly after a symbol, and a token that starts at that symbol may
+  // end inside the name. The reading decides at each place where the rest would start a character
+  // literal, and at a last `r` that would start a raw string.
+  function identifier(start, cuts = false) {
     let k = start;
     const parts = [];
     let q = false;
+    const done = () => {
+      if (parts.length > 1 && parts[0] === "_root_") parts.shift();
+      return { end: k, n: parts.join("."), q };
+    };
     for (;;) {
       if (src[k] === "«") {
         const end = src.indexOf("»", k);
@@ -189,15 +272,22 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
         k = end + 1;
       } else {
         const from = k;
-        while (k < src.length && ID_REST.test(charAt(k))) k += charAt(k).length;
+        while (k < src.length && ID_REST.test(charAt(k))) {
+          if (cuts && src[k] === "'" && src[k + 1] !== "'" && matchAt(CHARACTER, k) && decide(k)) {
+            parts.push(src.slice(from, k));
+            return done();
+          }
+          k += charAt(k).length;
+        }
+        // After this cut the next character is the `r`, so the loop ends below.
+        if (cuts && k - from > 1 && src[k - 1] === "r" && rawStringStart(k) >= 0 && decide(k - 1)) k -= 1;
         parts.push(src.slice(from, k));
       }
       const next = charAt(k + 1);
       if (src[k] === "." && next && (next === "«" || ID_FIRST.test(next))) k += 1;
       else break;
     }
-    if (parts.length > 1 && parts[0] === "_root_") parts.shift();
-    return { end: k, n: parts.join("."), q };
+    return done();
   }
 
   while (i < src.length) {
@@ -208,17 +298,14 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
       i += 1;
       continue;
     }
-    if (src.startsWith("--", i)) {
-      const end = src.indexOf("\n", i);
-      comments.push([i, end < 0 ? src.length : end]);
-      i = end < 0 ? src.length : end;
-      sp = true;
-      continue;
-    }
-    if (src.startsWith("/-", i)) {
-      const end = comment(i);
+    // Lean looks for a comment only where a token has ended, and a token of the file can end in
+    // the `-` or `/` that seems to open one.
+    const marker = (c === "-" || c === "/") && src[i + 1] === "-";
+    if (marker && !(open && glued(true))) {
+      let end = c === "/" ? comment(i) : src.indexOf("\n", i);
+      if (end < 0) end = src.length;
       comments.push([i, end]);
-      if (src.slice(i, end).includes("\n")) nl = true;
+      if (c === "/" && src.slice(i, end).includes("\n")) nl = true;
       i = end;
       sp = true;
       continue;
@@ -229,31 +316,29 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
       continue;
     }
     if (c === "'" && src[i + 1] !== "'") {
-      const m = /^'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[\\"'rnt])|[^\\])'/u.exec(src.slice(i, i + 9));
-      if (m) {
+      const m = matchAt(CHARACTER, i);
+      if (m && !glued()) {
         push("char", i, i + m[0].length);
         i += m[0].length;
         continue;
       }
     }
     if (c >= "0" && c <= "9") {
-      const m = /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\.(?=[0-9])[0-9_]+)?(?:[eE][+-]?[0-9]+)?)/.exec(src.slice(i, i + 4096));
+      const m = matchAt(NUMBER, i);
       push("num", i, i + m[0].length);
       i += m[0].length;
       continue;
     }
     if (c === "r") {
-      // Directly after a dot Lean reads a field name, so `x.1.r"…"` is no raw string.
-      const last = tokens[tokens.length - 1];
-      const field = !sp && last !== undefined && last.t === "sym" && (last.v === "." || last.v === "|>.");
-      const m = field ? null : /^r(#*)"/.exec(src.slice(i, i + 256));
-      if (m) {
-        const close = src.indexOf('"' + m[1], i + m[0].length);
-        if (close < 0) problem("unterminated string", i);
-        const end = close < 0 ? src.length : close + 1 + m[1].length;
-        spans.push([i, close < 0 ? -1 : end]);
-        push("str", i, end);
-        i = end;
+      const quote = rawStringStart(i + 1);
+      // After a dot Lean reads a field name, and after another symbol the `r` can be the end of
+      // an operator (`≃r` in Mathlib): then `r"\"` is a name and a string that goes on.
+      if (quote >= 0 && !glued()) {
+        const end = rawStringEnd(quote + 1, quote - i - 1);
+        if (end < 0) problem("unterminated string", i);
+        spans.push([i, end]);
+        push("str", i, end < 0 ? src.length : end);
+        i = end < 0 ? src.length : end;
         continue;
       }
     }
@@ -261,7 +346,7 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
     if (c === "#") {
       // Anything else after `#` is an operator (`0#w`, `#s`), unless it starts a line like a command
       // from an imported module (`#find`).
-      const m = HASH_COMMAND.exec(src.slice(i, i + 40));
+      const m = matchAt(HASH_COMMAND, i);
       const atLineStart = (i === 0 || src[i - 1] === "\n") && (!tokens.length || endsTerm(tokens[tokens.length - 1]));
       const end = m ? i + m[0].length : atLineStart && /[a-z]/.test(src[i + 1] || "") ? identifier(i + 1).end : i;
       if (end > i) {
@@ -271,7 +356,7 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
       }
     }
     if (tick || c === "«" || ID_FIRST.test(c)) {
-      const id = identifier(tick ? i + 1 : i);
+      const id = identifier(tick ? i + 1 : i, !tick && follows({ sp }, tokens[tokens.length - 1]));
       push(tick ? "name" : "id", i, id.end, { n: id.n, q: id.q });
       if (!tick && !id.q && LEAN_HEADS_LATER.has(id.n)) later = depth;
       else if (!tick && !id.q && DECLARATIONS.has(id.n)) later = -1;
@@ -289,18 +374,13 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
         continue;
       }
     }
-    if (src.startsWith("]'", i)) {
-      push("sym", i, i + 1);
-      push("sym", i + 1, i + 2);
-      i += 2;
-      continue;
-    }
-    const symbol = SYMBOLS.find((x) => src.startsWith(x, i)) || c;
+    // A comment marker that a longer token may hold is read one character at a time.
+    const symbol = (!marker && SYMBOLS.find((x) => src.startsWith(x, i))) || c;
     push("sym", i, i + symbol.length);
     i += symbol.length;
   }
   if (interpolation.length) problem("unterminated string", src.length);
-  return { source: src, tokens, comments, problems, spans };
+  return { source: src, tokens, comments, problems, spans, forks };
 }
 
 // Source text with comments replaced by a space (newlines kept). Strings and «names» are untouched.

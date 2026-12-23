@@ -579,6 +579,9 @@ test("a raw string: a cheat behind it is blocked, an honest one is clean or, aft
 test("readings that come together again are both shown; where they do not, later strings are searched", () => {
   // Each place changes two or three tokens and nothing after it: a word in a later string is a word.
   assert.equal(level("def f (c : Char) : Bool := c=='a' || c=='b'\ndef msg := \"no sorry here\""), "WARN");
+  assert.equal(level("theorem t (p'a' : Prop) (h : p'a') : ¬¬p'a' := fun g => g h\ndef msg := \"no sorry here\""), "WARN");
+  // A name with two such places has more readings than the two that are scanned.
+  assert.equal(level("theorem t (p'a'b' : Prop) (h : p'a'b') : ¬¬p'a'b' := fun g => g h\ndef msg := \"no sorry here\""), "BLOCK");
   // The file's own token ⋆' is followed by ( and a character: no single reading of the quotes
   // shows that, so the string that both readings see is searched.
   const own = `prefix:max "⋆'" => id\ndef k : Char := ⋆'('"' |> fun c => c)\n${T} --"`;
