@@ -6,7 +6,7 @@
 //                            theorem says or what the tools report, so a person has to read it
 //   warning -> advice only, no effect on the verdict
 
-import { tokenizeLean } from "./lean-lexer.js";
+import { BRACKETS, CLOSERS, LEAN_INTERPOLATING, endsTerm, isFieldName, tokenizeLean } from "./lean-lexer.js";
 
 const DEFINITIONS = new Set(["def", "abbrev", "structure", "inductive", "coinductive", "class", "opaque"]);
 const THEOREMS = new Set(["theorem", "lemma"]);
@@ -17,15 +17,14 @@ const SYNTAX_COMMANDS = new Set([
 ]);
 const RUN_COMMANDS = new Set([
   "run_cmd", "run_elab", "run_meta", "run_tac", "by_elab", "initialize", "builtin_initialize", "declare_config_elab",
-  "declare_simp_like_tactic", "with_weak_namespace",
+  "declare_simp_like_tactic", "with_weak_namespace", "declare_command_config_elab", "declare_term_config_elab",
 ]);
+const SIMPROC_COMMAND = /^(?:builtin_|cbv_)?d?simproc(?:_decl|_pattern%)?$/;
 const COMMANDS = new Set([
   ...DEFINITIONS, ...THEOREMS, ...SYNTAX_COMMANDS, "run_cmd", "run_elab", "run_meta", "initialize", "builtin_initialize",
   "axiom", "instance", "example", "namespace", "section", "end", "variable", "universe", "attribute", "export", "include", "omit",
   "mutual", "deriving", "import",
 ]);
-const BRACKETS = { "(": ")", "[": "]", "{": "}", "⟨": "⟩", "⦃": "⦄", "@[": "]" };
-const CLOSERS = new Set(Object.values(BRACKETS));
 
 // Constants whose use means the kernel did not check a proof. Matched on the last name component.
 const SORRY_CONSTANTS = new Set([
@@ -36,12 +35,12 @@ const NATIVE_CONSTANTS = new Set(["ofReduceBool", "ofReduceNat", "trustCompiler"
 const NATIVE_TACTICS = new Set(["native_decide", "bv_decide", "bv_decide?", "bv_check"]);
 const UNSAFE_CONSTANTS = new Set(["unsafeCast", "unsafeIO", "unsafeBaseIO", "unsafeEIO", "lcProof", "lcUnreachable", "lcAny"]);
 const SORRY_OPTIONS = new Set(["byAsSorry", "proofAsSorry", "terminalTacticsAsSorry"]);
-const SEARCH_TACTICS = new Set(["apply?", "exact?", "rw?", "rw??", "rw_search", "hint", "polyrith", "observe?"]);
+const SEARCH_TACTICS = new Set(["apply?", "exact?", "rw?", "rw??", "rw_search", "hint", "polyrith", "observe?", "plausible", "slim_check"]);
 
 const ALLOWED_OPTIONS = /^(?:autoImplicit|relaxedAutoImplicit|warningAsError|maxHeartbeats|maxRecDepth|synthInstance\.max(?:Heartbeats|Size)|exponentiation\.threshold|diagnostics(?:\.threshold)?|Elab\.async|linter\..+|pp\..+|trace\..+|profiler(?:\..+)?)$/;
 const ALLOWED_IMPORTS = /^(?:Mathlib|Aesop|Batteries|Qq|ProofWidgets|Plausible|(?:Init|Std|Lean)(?:\..+)?)$/;
 
-const REVIEW_ATTRIBUTES = /^(?:csimp|export|init|instance|default_instance|macro|macro_inline|tactic|term_elab|command_elab|app_unexpander|unexpander|delab|app_delab|unification_hint|.*_(?:parser|elab|parenthesizer|formatter|delab|init)|(?:builtin|run)_.*)$/;
+const REVIEW_ATTRIBUTES = /^(?:csimp|export|init|instance|default_instance|macro|macro_inline|tactic|term_elab|command_elab|app_unexpander|unexpander|delab|app_delab|unification_hint|.*_(?:parser|elab|parenthesizer|formatter|delab|init)|.*simproc.*|sevalproc|norm_num|positivity|(?:builtin|run)_.*)$/;
 
 const STANDARD_TYPES = new Set([
   "Nat", "Int", "Rat", "Real", "Complex", "Fin", "Bool", "Prop", "Type", "String", "Char", "List", "Array", "Vector", "BitVec", "Set",
@@ -53,14 +52,15 @@ const STANDARD_NAMES = new Set([
   ...STANDARD_TYPES,
   "Prime", "Even", "Odd", "Coprime", "Irreducible", "IsPrimePow", "Squarefree", "Perfect", "Summable", "Tendsto", "Continuous",
   "Differentiable", "Infinite", "Finite", "Injective", "Surjective", "Bijective", "Monotone", "StrictMono", "IsLeast", "IsGreatest",
-  "gcd", "lcm", "sqrt", "factorial", "choose", "log", "exp", "sin", "cos", "tan", "pi", "π", "abs", "min", "max", "ℕ", "ℤ", "ℚ", "ℝ", "ℂ",
+  "gcd", "lcm", "sqrt", "factorial", "choose", "log", "exp", "sin", "cos", "tan", "pi", "π", "abs", "min", "max", "ℕ", "ℤ", "ℚ", "ℝ", "ℂ", "true", "false",
 ]);
 // Prop-valued classes and `Decidable`: an instance cannot change the meaning of a statement.
 const HARMLESS_CLASSES = /^(?:Decidable\w*|Lawful\w*|Nonempty|Subsingleton)$/;
 const META_NAMES = /^(?:IO|BaseIO|EIO|System|FS|Process|CoreM|MetaM|TermElabM|TacticM|CommandElabM|ImportM|Environment|elabCommand|evalExpr)$/;
+const PRINTING_CLASSES = /^(?:Repr|ReprAtom|ToString|ToFormat|ToMessageData|ToExpr|MonadEval\w*|Eval)$/;
 
-// Characters whose capital or lowercase form is drawn like a Latin letter.
-const LOOKALIKE = /[ΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЀ-ӿＡ-Ｚａ-ｚ]/u;
+// Characters that are drawn like a Latin letter.
+const LOOKALIKE = /[ıſĸΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЀ-ӿＡ-Ｚａ-ｚ]/u;
 
 const last = (name) => name.slice(name.lastIndexOf(".") + 1);
 const first = (name) => name.split(".")[0];
@@ -68,24 +68,31 @@ const isKeyword = (tok, word) => tok !== undefined && tok.t === "id" && !tok.q &
 const isSym = (tok, sym) => tok !== undefined && tok.t === "sym" && tok.v === sym;
 const isIdent = (tok) => tok !== undefined && tok.t === "id";
 
-// Index just past the bracket that closes the one at `open`.
+// Index just past the bracket that closes the one at `open`. All pairs of a token list are found in
+// one pass, so that deeply nested input stays linear.
+const closings = new WeakMap();
 function closeOf(tokens, open) {
-  let depth = 0;
-  for (let k = open; k < tokens.length; k += 1) {
-    if (tokens[k].t !== "sym") continue;
-    if (BRACKETS[tokens[k].v]) depth += 1;
-    else if (CLOSERS.has(tokens[k].v)) {
-      depth -= 1;
-      if (depth <= 0) return k + 1;
-    }
+  let close = closings.get(tokens);
+  if (!close) {
+    close = new Map();
+    const stack = [];
+    tokens.forEach((tok, k) => {
+      if (tok.t !== "sym") return;
+      if (BRACKETS[tok.v]) stack.push(k);
+      else if (CLOSERS.has(tok.v) && stack.length) close.set(stack.pop(), k + 1);
+    });
+    closings.set(tokens, close);
   }
-  return tokens.length;
+  return close.get(open) ?? tokens.length;
 }
 
-// Same tokens, same code: whitespace is ignored except where it changes parsing (`f.1` / `f .1`, `xs[i]` / `xs [i]`).
+const ASCII_FORMS = { "->": "→", "<-": "←", "<->": "↔", "<=": "≤", ">=": "≥", "/\\": "∧", "\\/": "∨", "=>": "↦", "λ": "fun" };
+
+// Same tokens, same code: whitespace is ignored except where it changes parsing (`f.1` / `f .1`, `xs[i]` / `xs [i]`),
+// and `->` is the same as `→`.
 function canonicalTokens(tokens) {
   return tokens.map((tok) => {
-    const text = tok.t === "id" ? tok.n : tok.v;
+    const text = tok.t === "id" ? tok.n : (tok.t === "sym" && ASCII_FORMS[tok.v]) || tok.v;
     return !tok.sp && tok.t === "sym" && [".", "[", "!"].includes(tok.v) ? `~${text}` : text;
   });
 }
@@ -121,19 +128,63 @@ function parseAttributes(tokens) {
   return { attributes, inside };
 }
 
-function parse(source) {
-  const lexed = tokenizeLean(source);
+// Modules named by the import lines at the top of the file.
+function importsOf(tokens) {
+  const modules = [];
+  for (let k = 0; k < tokens.length; k += 1) {
+    if (["module", "prelude", "public", "meta"].some((w) => isKeyword(tokens[k], w))) continue;
+    if (!isKeyword(tokens[k], "import")) break;
+    while (isKeyword(tokens[k + 1], "all") || isKeyword(tokens[k + 1], "runtime")) k += 1;
+    k += 1;
+    modules.push(isIdent(tokens[k]) ? tokens[k].n : "?");
+  }
+  return modules;
+}
+
+// `throwError "{x}"` holds code after `import Lean`, and is an ordinary call with plain text
+// without it. Where the source does not settle that, return both readings: a cheat that shows up in
+// either one is reported.
+function readingsOf(source) {
+  const code = tokenizeLean(source, "code");
+  if (!code.ambiguous.length) return [code];
+  const text = tokenizeLean(source, "text");
+  const heads = new Set([...code.ambiguous, ...text.ambiguous]);
+  const modules = importsOf(text.tokens);
+  const extended = text.tokens.some((tok) => tok.t === "id" && !tok.q && SYNTAX_COMMANDS.has(tok.v));
+  if (!extended && modules.every((m) => /^Init(?:\.|$)/.test(m))) return [text];
+  if (modules.some((m) => m === "Lean" || m === "Mathlib") && [...heads].every((h) => LEAN_INTERPOLATING.has(h))) return [code];
+  // Two heads could be read in two different ways, which neither reading covers.
+  if (heads.size > 1) code.problems.push({ kind: "strings that may be interpolated", at: 0 });
+  return [code, text];
+}
+
+function parse(lexed) {
   const { tokens } = lexed;
   const { attributes, inside } = parseAttributes(tokens);
+  const quoted = new Array(tokens.length).fill(false); // `( … ): syntax, not declarations of this file
+  for (let k = 0; k + 1 < tokens.length; k += 1) {
+    if (!isSym(tokens[k], "`") || !isSym(tokens[k + 1], "(") || tokens[k + 1].sp) continue;
+    const end = closeOf(tokens, k + 1);
+    quoted.fill(true, k, end);
+    k = end - 1;
+  }
   const starts = [];
   tokens.forEach((tok, k) => {
-    if (tok.t !== "id" || tok.q || inside[k]) return;
+    if (tok.t !== "id" || tok.q || inside[k] || quoted[k] || isFieldName(tokens, k)) return;
+    // `lemma` comes from Mathlib; in core Lean it is an ordinary name.
+    if (tok.v === "lemma" && !(isIdent(tokens[k + 1]) &&
+        (tok.nl || k === 0 || inside[k - 1] || isKeyword(tokens[k - 1], "in") || MODIFIERS.has(tokens[k - 1].v)))) return;
     if (COMMANDS.has(tok.v) || tok.v.startsWith("#")) starts.push(k);
     else if (["open", "set_option", "alias"].includes(tok.v) && tok.nl) starts.push(k);
   });
 
   // End of a command: the next real command, minus the modifiers, attributes and `open … in` that belong to that one.
-  const boundary = (k) => starts.find((s) => s > k && !["open", "set_option"].includes(tokens[s].v)) ?? tokens.length;
+  const nextStart = new Array(tokens.length + 1).fill(tokens.length);
+  const isStart = new Set(starts);
+  for (let k = tokens.length - 1; k > 0; k -= 1) {
+    nextStart[k - 1] = isStart.has(k) && !["open", "set_option"].includes(tokens[k].v) ? k : nextStart[k];
+  }
+  const boundary = (k) => nextStart[k];
   const endOf = (k) => {
     let end = boundary(k);
     for (let changed = true; changed;) {
@@ -154,6 +205,7 @@ function parse(source) {
     return end;
   };
 
+  const attributeAt = new Map(attributes.map((a) => [a.at, a]));
   const decls = [];
   const variables = [];
   const namespaces = [];
@@ -179,10 +231,11 @@ function parse(source) {
       const end = endOf(k);
       const own = [];
       for (let j = k - 1; j >= 0 && (inside[j] || MODIFIERS.has(tokens[j].v)); j -= 1) {
-        const attr = attributes.find((a) => a.at === j);
+        const attr = attributeAt.get(j);
         if (attr) own.push(attr.name);
       }
       const scope = scopes.filter((s) => s !== null);
+      const body = tokens.slice(nameAt, end);
       decls.push({
         kind: kw,
         name: named ? tokens[nameAt].n : "",
@@ -190,20 +243,25 @@ function parse(source) {
         nested: scope.length > 0,
         attributes: own,
         at: k,
-        body: tokens.slice(nameAt, end),
+        from: nameAt,
+        end,
+        body,
+        statement: statementEnd(body),
         abbrevClass: nameAt > k + 1,
       });
     }
   }
-  return { ...lexed, attributes, inside, starts, decls, variables, namespaces, endOf };
+  return { ...lexed, attributes, inside, starts: isStart, decls, variables, namespaces, endOf };
 }
 
-// Number of leading tokens of `body` that form the statement: up to the `:=` or `where` that starts
-// the proof. A `:=` that belongs to a `let`/`have` inside the statement does not end it.
-function statementLength(body) {
+const BINDS_LATER = new Set(["let", "have", "letI", "haveI", "let_fun", "letI'", "haveI'", "let_tmp", "let_delayed"]);
+const TACTICS_WITH_ASSIGN = new Set([...BINDS_LATER, "set", "obtain", "rcases", "replace", "generalize", "match", "if"]);
+
+// Index of the first `:=` or `where` outside brackets, not counting a `:=` that belongs to one of `binders`.
+function findTerminator(body, from, binders) {
   let depth = 0;
   let pending = 0;
-  for (let k = 0; k < body.length; k += 1) {
+  for (let k = from; k < body.length; k += 1) {
     const tok = body[k];
     if (tok.t === "sym") {
       if (BRACKETS[tok.v]) depth += 1;
@@ -213,11 +271,41 @@ function statementLength(body) {
         pending -= 1;
       }
     } else if (depth === 0 && tok.t === "id" && !tok.q) {
-      if (["let", "have", "letI", "haveI", "let_fun"].includes(tok.v)) pending += 1;
+      if (binders.has(tok.v)) pending += 1;
       else if (tok.v === "where") return k;
     }
   }
-  return body.length;
+  return -1;
+}
+
+// Where does the statement in `body` end, and by what: `:=`, `where`, `|` (a proof written as
+// equations), or "" if no end was found. A `:=` that belongs to a `let`/`have` does not end it.
+function statementEnd(body) {
+  const stop = findTerminator(body, 0, BINDS_LATER);
+  let depth = 0;
+  let firstBar = -1;
+  const bars = [];
+  let arrows = 0;
+  for (let k = 0; k < body.length; k += 1) {
+    const tok = body[k];
+    if (depth === 0 && (isKeyword(tok, "match") || isKeyword(tok, "fun") || isSym(tok, "λ"))) break; // the bars may be its cases
+    if (tok.t !== "sym") continue;
+    if (BRACKETS[tok.v]) depth += 1;
+    else if (CLOSERS.has(tok.v)) depth = Math.max(0, depth - 1);
+    else if (depth > 0) continue;
+    else if (tok.v === "|" && k > 0 && endsTerm(body[k - 1])) {
+      // `|x|` never starts a line after a complete term, so such a bar starts an equation.
+      if (firstBar < 0) firstBar = k;
+      if (tok.nl) bars.push(k);
+    } else if (tok.v === "=>") {
+      arrows += 1;
+      if (bars.length) return { length: bars[0], by: "|" };
+    } else if (tok.v === ":=" && bars.length) bars.length = 0;
+    if (k === stop) break;
+  }
+  if (stop >= 0) return { length: stop, by: body[stop].v };
+  if (firstBar >= 0 && arrows > 0) return { length: firstBar, by: "|" };
+  return { length: body.length, by: "" };
 }
 
 function textBetween(parsed, from, to) {
@@ -233,7 +321,7 @@ function textBetween(parsed, from, to) {
 
 function statementsOf(parsed) {
   return parsed.decls.filter((d) => THEOREMS.has(d.kind)).map((d) => {
-    const header = d.body.slice(0, statementLength(d.body));
+    const header = d.body.slice(0, d.statement.length);
     const from = parsed.tokens[d.at].s;
     return {
       kind: d.kind,
@@ -242,6 +330,8 @@ function statementsOf(parsed) {
       fullName: d.fullName,
       header,
       canonical: canonicalTokens(header.slice(1)),
+      endedBy: d.statement.by,
+      rest: d.body.slice(d.statement.length),
       parsed,
     };
   });
@@ -249,7 +339,7 @@ function statementsOf(parsed) {
 
 // Lean 4 theorem/lemma statements, up to the `:=` or `where` that starts the proof.
 export function extractTheoremStatements(source) {
-  return statementsOf(parse(source)).map(({ kind, name, signature }) => ({ kind, name, signature }));
+  return statementsOf(parse(readingsOf(source)[0])).map(({ kind, name, signature }) => ({ kind, name, signature }));
 }
 
 const sameList = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
@@ -274,8 +364,24 @@ export function compareLeanSpecDiff(referenceSpec, candidateCode) {
   if (!String(referenceSpec || "").trim()) {
     return { enabled: false, status: "DISABLED", ok: true, findings: [], comparisons: [] };
   }
-  const reference = parse(referenceSpec);
-  const candidate = parse(candidateCode);
+  const reference = parse(readingsOf(referenceSpec)[0]);
+  const results = readingsOf(candidateCode).map((lexed) => compareParsed(reference, parse(lexed)));
+  const worst = results.find((r) => !r.ok) || results.find((r) => r.status !== "MATCH") || results[0];
+  const seen = new Set();
+  const findings = results.flatMap((r) => r.findings).filter((f) => !seen.has(f.rule_id + f.message) && seen.add(f.rule_id + f.message));
+  return { ...worst, findings };
+}
+
+// After a bar that starts a line the proof may go on as equations, or (with Mathlib) the statement
+// may go on with `|x|`. Say so when the difference could hide a change.
+function unsureEnd(ref, cand) {
+  if (cand.endedBy === "") return true;
+  if (cand.endedBy !== "|") return false;
+  if (ref.endedBy === "|") return !sameList(canonicalTokens(ref.rest), canonicalTokens(cand.rest));
+  return importsOf(cand.parsed.tokens).length > 0 && findTerminator(cand.rest, 0, TACTICS_WITH_ASSIGN) >= 0;
+}
+
+function compareParsed(reference, candidate) {
   const expected = statementsOf(reference);
   const submitted = statementsOf(candidate);
   const findings = [];
@@ -298,6 +404,9 @@ export function compareLeanSpecDiff(referenceSpec, candidateCode) {
       add("PG-LEAN-SPECDIFF-002", "error", `Theorem signature mutation in \`${ref.name}\`: ${diffSummary}`);
       comparisons.push({ name: ref.name, status: "MUTATED", expected: ref.signature, submitted: wrong.signature, diff_summary: diffSummary });
     } else {
+      if (matches.some((c) => unsureEnd(ref, c))) {
+        add("PG-LEAN-SPECDIFF-REVIEW-007", "review", `Could not tell where the statement of \`${ref.name}\` ends, so the comparison may be incomplete. Compare it by hand.`);
+      }
       comparisons.push({
         name: ref.name, status: "MATCH", expected: ref.signature, submitted: matches[0].signature,
         diff_summary: "Statement text matches token for token",
@@ -308,12 +417,18 @@ export function compareLeanSpecDiff(referenceSpec, candidateCode) {
   // Equal text only means equal statements if the surrounding definitions are equal too.
   const refDefs = reference.decls.filter((d) => DEFINITIONS.has(d.kind));
   const candDefs = candidate.decls.filter((d) => DEFINITIONS.has(d.kind));
+  const candByName = new Map();
+  for (const d of candDefs) {
+    const name = last(d.name);
+    if (!candByName.has(name)) candByName.set(name, new Set());
+    candByName.get(name).add(`${d.kind} ${canonicalTokens(d.body).join(" ")}`);
+  }
   let changedDefinition = false;
   for (const ref of refDefs) {
-    const same = candDefs.filter((d) => last(d.name) === last(ref.name));
-    if (!same.length) {
+    const same = candByName.get(last(ref.name));
+    if (!same) {
       add("PG-LEAN-SPECDIFF-REVIEW-006", "review", `Reference definition \`${ref.name}\` is not in the submission. Confirm that whatever it resolves to is the same definition.`);
-    } else if (same.some((d) => d.kind !== ref.kind || !sameList(canonicalTokens(d.body), canonicalTokens(ref.body)))) {
+    } else if (same.size > 1 || !same.has(`${ref.kind} ${canonicalTokens(ref.body).join(" ")}`)) {
       changedDefinition = true;
       add("PG-LEAN-SPECDIFF-003", "error", `Definition \`${ref.name}\` differs from the reference, so the theorem text can match while its meaning changed.`);
     }
@@ -337,19 +452,19 @@ export function compareLeanSpecDiff(referenceSpec, candidateCode) {
   return { enabled: true, status, ok: !findings.some((f) => f.severity === "error"), findings, comparisons };
 }
 
-// A new symbol is harmless only if a reader cannot confuse it with an existing one: every quoted
-// token must consist of mathematical symbols that Lean and Mathlib do not use as basic operators.
-const COMMON_SYMBOLS = /[∀∁∂∃∄∅∆∇∈∉∊∋∌∍∎∏∐∑−∓∔∕∖∗∘∙√∛∜∝∞∟∠∡∢∣∤∥∦∧∨∩∪∫∬∭∮∯∰∱∲∳∴∵∶∷∸∹∺∻∼∽≀≃≅≈≌≍≔≕≟≠≡≢≤≥≦≧≨≩≪≫≮≯≰≱≺≻≼≽⊂⊃⊄⊅⊆⊇⊈⊉⊊⊋⊎⊏⊐⊑⊒⊓⊔⊢⊣⊤⊥⊦⊧⊨⊩⊬⊭⊲⊳⊴⊵⊸⊹⊺⊻⊼⊽⋀⋁⋂⋃⋄⋅⋆⋮⋯⋰⋱]/u;
+// A new symbol is harmless only if a reader cannot confuse it with a familiar one. That is a short
+// list of shapes, not "everything that is not listed as familiar": `⩽` and `⋜` look like `≤`.
+const DISTINCT_SYMBOLS = /^[⋈⋉⋊⋋⋌⋇⋔⊚⊛⊞⨝⨟⟐]+$/u;
 function isDistinctSymbol(quoted) {
   const text = quoted.slice(1, -1).trim();
-  return /^[∀-⋿⨀-⫿]+$/u.test(text) && !COMMON_SYMBOLS.test(text) && !["⊕", "⊖", "⊗", "⊘", "⊙", "⊞", "⊟", "⊠", "⊡"].includes(text);
+  return DISTINCT_SYMBOLS.test(text) && text !== "⊞";
 }
 
 function checkSyntaxCommands(parsed, add) {
   const { tokens, starts, inside, endOf } = parsed;
   tokens.forEach((tok, k) => {
     if (tok.t !== "id" || tok.q || inside[k] || !SYNTAX_COMMANDS.has(tok.v)) return;
-    const body = starts.includes(k) ? tokens.slice(k + 1, endOf(k)) : [];
+    const body = starts.has(k) ? tokens.slice(k + 1, endOf(k)) : [];
     const arrow = body.findIndex((b) => isSym(b, "=>"));
     const head = arrow < 0 ? body : body.slice(0, arrow);
     const atoms = head.filter((b) => b.t === "str").map((b) => b.v);
@@ -366,11 +481,16 @@ function checkSyntaxCommands(parsed, add) {
 }
 
 // Does `instance … : Class args` only affect types declared in this snippet?
-function instanceIsLocal(decl, ownTypes, ownClasses) {
-  const header = decl.body.slice(0, statementLength(decl.body));
+function instanceIsLocal(decl, ownTypes, ownClasses, variableNames) {
+  const header = decl.body.slice(0, decl.statement.length);
+  const bound = new Set(variableNames);
   let k = isIdent(header[0]) ? 1 : 0;
   if (isSym(header[k], ".") && isSym(header[k + 1], "{")) k = closeOf(header, k + 1);
-  while (k < header.length && header[k].t === "sym" && BRACKETS[header[k].v]) k = closeOf(header, k);
+  while (k < header.length && header[k].t === "sym" && BRACKETS[header[k].v]) {
+    // `instance {A : Type} : Add A` is about every type, even if a type named `A` was declared above.
+    for (let j = k + 1; isIdent(header[j]); j += 1) bound.add(header[j].n);
+    k = closeOf(header, k);
+  }
   if (!isSym(header[k], ":") || !isIdent(header[k + 1])) return false;
   const className = header[k + 1].n;
   if (HARMLESS_CLASSES.test(className) || ownClasses.has(className)) return true;
@@ -387,7 +507,7 @@ function instanceIsLocal(decl, ownTypes, ownClasses) {
     }
   }
   // Only the first two arguments: later ones are usually outputs (`HAdd Nat Nat T` fires on Nat).
-  return args.slice(0, 2).some((arg) => isIdent(arg) && ownTypes.has(arg.n));
+  return args.slice(0, 2).some((arg) => isIdent(arg) && ownTypes.has(arg.n) && !bound.has(arg.n));
 }
 
 function checkInstances(parsed, add) {
@@ -397,10 +517,11 @@ function checkInstances(parsed, add) {
     (d.kind === "def" && !loosened && !d.attributes.some((a) => /reducible/.test(a)))).map((d) => d.name));
   const ownClasses = new Set(decls.filter((d) => d.kind === "class" && !d.abbrevClass &&
     !d.body.some((tok) => isKeyword(tok, "extends") || isSym(tok, "["))).map((d) => d.name));
+  const variableNames = parsed.variables.flatMap((v) => v.body.filter((tok, k) => isIdent(tok) && (isIdent(v.body[k + 1]) || isSym(v.body[k + 1], ":"))).map((tok) => tok.n));
   const warn = (what) => add("PG-LEAN-REVIEW-004", "review", `${what} can change what \`+\`, \`2\`, \`≤\` or a coercion means in the statement. Check that it is not an instance for a standard type.`);
   for (const d of decls) {
-    if (d.kind === "instance" && !instanceIsLocal(d, ownTypes, ownClasses)) {
-      warn(`Instance \`${textBetween(parsed, tokens[d.at].s, d.body.length ? d.body[Math.max(0, statementLength(d.body) - 1)].e : tokens[d.at].e).slice(0, 100)}\``);
+    if (d.kind === "instance" && !instanceIsLocal(d, ownTypes, ownClasses, variableNames)) {
+      warn(`Instance \`${textBetween(parsed, tokens[d.at].s, d.body.length ? d.body[Math.max(0, d.statement.length - 1)].e : tokens[d.at].e).slice(0, 100)}\``);
     }
   }
   for (const k of starts) {
@@ -414,32 +535,42 @@ function checkInstances(parsed, add) {
 // `(h : False)`, `(h : n < n)`, `(h : n < 0)` for a natural number: hypotheses nobody can satisfy.
 function checkHypotheses(parsed, add) {
   const report = (text) => add("PG-LEAN-REVIEW-007", "review", `Hypothesis \`${text}\` can never hold, so everything that assumes it is vacuously true.`);
+  const shadows = (tok) => {
+    if (STANDARD_TYPES.has(tok.n)) add("PG-LEAN-REVIEW-006", "review", `Bound variable \`${tok.n}\` hides the standard name, so the statement may not mean what it appears to say.`);
+  };
   const scan = (tokens) => {
     const naturals = new Set();
     const groups = [];
+    const nextRelation = new Array(tokens.length + 1).fill(tokens.length);
+    for (let k = tokens.length - 1; k >= 0; k -= 1) {
+      nextRelation[k] = tokens[k].t === "sym" && ["<", ">", "≠"].includes(tokens[k].v) ? k : nextRelation[k + 1];
+    }
+    const binds = (tok) => (tok.t === "sym" ? ["∀", "∃", "λ"].includes(tok.v) : ["fun", "let", "have"].some((w) => isKeyword(tok, w)));
     tokens.forEach((tok, k) => {
+      if (binds(tok)) for (let j = k + 1; isIdent(tokens[j]); j += 1) shadows(tokens[j]);
       if (tok.t !== "sym" || !["(", "{", "[", "⦃"].includes(tok.v)) return;
-      const inner = tokens.slice(k + 1, closeOf(tokens, k) - 1);
-      const colon = inner.findIndex((t) => isSym(t, ":"));
-      if (colon < 1 || !inner.slice(0, colon).every(isIdent)) return;
-      const type = inner.slice(colon + 1);
-      if (type.length === 1 && ["Nat", "ℕ"].includes(type[0].v)) inner.slice(0, colon).forEach((t) => naturals.add(t.n));
-      groups.push({ inner, type });
-      const shadow = inner.slice(0, colon).find((t) => STANDARD_TYPES.has(t.n));
-      if (shadow) add("PG-LEAN-REVIEW-006", "review", `Bound variable \`${shadow.n}\` hides the standard name, so the statement may not mean what it appears to say.`);
+      let colon = k + 1;
+      while (isIdent(tokens[colon])) colon += 1;
+      if (colon === k + 1 || !isSym(tokens[colon], ":")) return;
+      const names = tokens.slice(k + 1, colon);
+      const end = closeOf(tokens, k) - 1;
+      if (end === colon + 2 && ["Nat", "ℕ"].includes(tokens[colon + 1].v)) names.forEach((t) => naturals.add(t.n));
+      groups.push({ from: k + 1, colon, end });
+      names.forEach(shadows);
     });
-    for (const { inner, type } of groups) {
-      const at = type.findIndex((t) => t.t === "sym" && ["<", ">", "≠"].includes(t.v));
-      const left = type.slice(0, Math.max(at, 0)).map((t) => t.v);
-      const right = type.slice(at + 1).map((t) => t.v);
-      const impossible = (type.length === 1 && type[0].n === "False") ||
-        (at > 0 && sameList(left, right)) ||
-        (at > 0 && type[at].v === "<" && left.length === 1 && naturals.has(left[0]) && right.join("") === "0");
-      if (impossible) report(inner.map((t) => t.v).join(" ").slice(0, 80));
+    for (const { from, colon, end } of groups) {
+      // The relation splits the type into left = [colon + 1, at) and right = [at + 1, end).
+      const at = nextRelation[colon + 1] < end ? nextRelation[colon + 1] : -1;
+      const size = at - colon - 1;
+      let equal = at > 0 && size > 0 && end - at - 1 === size;
+      for (let j = 0; equal && j < size; j += 1) equal = tokens[colon + 1 + j].v === tokens[at + 1 + j].v;
+      const impossible = equal || (end === colon + 2 && tokens[colon + 1].n === "False") ||
+        (at > 0 && tokens[at].v === "<" && size === 1 && naturals.has(tokens[colon + 1].v) && end === at + 2 && tokens[at + 1].v === "0");
+      if (impossible) report(tokens.slice(from, Math.min(end, from + 80)).map((t) => t.v).join(" ").slice(0, 80));
     }
   };
   for (const d of parsed.decls) {
-    if (THEOREMS.has(d.kind)) scan(d.body.slice(0, statementLength(d.body)));
+    if (THEOREMS.has(d.kind)) scan(d.body.slice(0, d.statement.length));
     if (d.kind === "class" || d.kind === "structure") {
       d.body.forEach((tok, k) => {
         const next = d.body[k + 2];
@@ -452,6 +583,85 @@ function checkHypotheses(parsed, add) {
   for (const v of parsed.variables) scan(v.body);
 }
 
+// Names that a declaration creates in its own namespace: fields, constructors, `where` and `let rec`
+// definitions. `class W where False : Prop` makes `W.False`, which `namespace W` turns into `False`.
+function membersOf(d, inside) {
+  const { body } = d;
+  const names = [];
+  const skip = (k) => {
+    while (k < body.length && (inside[d.from + k] || (body[k].t === "id" && MODIFIERS.has(body[k].v)))) k += 1;
+    return k;
+  };
+  const isType = ["structure", "class", "inductive", "coinductive"].includes(d.kind);
+  // The names before `:` or `:=`, if the tokens from k on declare something.
+  const declared = (start, all) => {
+    const k = skip(start);
+    let j = k;
+    while (isIdent(body[j])) j += 1;
+    let after = j;
+    while (after < body.length && body[after].t === "sym" && BRACKETS[body[after].v]) after = closeOf(body, after);
+    if (j > k && [":", ":=", "::", "|"].some((v) => isSym(body[after], v))) names.push(...body.slice(k, all ? j : k + 1).map((t) => t.n));
+  };
+  let depth = 0;
+  let fields = isType;
+  let listed = false; // inside the part that lists fields or local definitions
+  const from = isType ? 1 : d.statement.length + (d.statement.by === "where" ? body.length : 0);
+  for (let k = from; k < body.length; k += 1) {
+    const tok = body[k];
+    if (tok.t === "sym") {
+      if (BRACKETS[tok.v]) {
+        if (isType && listed && depth === 0) declared(k + 1, true);
+        depth += 1;
+      } else if (CLOSERS.has(tok.v)) depth -= 1;
+      else if (isType && tok.v === "|" && depth === 0) {
+        const name = body[skip(k + 1)];
+        if (isIdent(name)) names.push(name.n);
+        fields = false;
+      } else if (isType && tok.v === ":=" && depth === 0 && !listed) {
+        listed = true;
+        declared(k + 1, true);
+      }
+      continue;
+    }
+    if (isKeyword(tok, "rec") && isKeyword(body[k - 1], "let")) declared(k + 1, false);
+    if (depth !== 0) continue;
+    if (isKeyword(tok, "where")) {
+      listed = true;
+      if (!isKeyword(body[k + 1], "where")) declared(k + 1, isType);
+    } else if (listed && fields === isType && tok.nl) declared(k, isType);
+  }
+  return names;
+}
+
+function checkMembers(parsed, add) {
+  const { tokens, inside, decls, namespaces } = parsed;
+  // Namespaces the file enters: `namespace W`, `open W`, `export W`, or a declaration named `W.t`.
+  const entered = new Set(namespaces.flatMap((ns) => ns.name.split(".")));
+  for (const d of decls) d.name.split(".").slice(0, -1).forEach((part) => entered.add(part));
+  tokens.forEach((tok, k) => {
+    if (!isKeyword(tok, "open") && !isKeyword(tok, "export")) return;
+    for (let j = k + 1; isIdent(tokens[j]) && !isKeyword(tokens[j], "in"); j += 1) tokens[j].n.split(".").forEach((part) => entered.add(part));
+  });
+  const uses = new Map(); // standard name -> first and last place where it is written without a prefix
+  tokens.forEach((tok, k) => {
+    if (!isIdent(tok) || !STANDARD_NAMES.has(first(tok.n)) || isFieldName(tokens, k)) return;
+    const use = uses.get(first(tok.n));
+    if (use) use[1] = k;
+    else uses.set(first(tok.n), [k, k]);
+  });
+  for (const d of decls) {
+    // `def W.Even` is `Even` for everything in the namespace `W`.
+    const names = d.name && entered.has(last(d.name)) ? membersOf(d, inside) : [];
+    if (d.name.includes(".") && DEFINITIONS.has(d.kind) && !STANDARD_TYPES.has(first(d.name))) names.push(last(d.name));
+    for (const name of names) {
+      const use = uses.get(name);
+      if (use && (use[0] < d.from || use[1] >= d.end)) {
+        add("PG-LEAN-REVIEW-006", "review", `\`${d.kind} ${d.name}\` declares its own \`${name}\`, and the file uses the bare name, so \`${name}\` may not be the standard one.`);
+      }
+    }
+  }
+}
+
 function checkDefinitions(parsed, add) {
   for (const d of parsed.decls) {
     if (d.kind === "instance" || THEOREMS.has(d.kind)) continue;
@@ -461,11 +671,11 @@ function checkDefinitions(parsed, add) {
         (dotted && (STANDARD_TYPES.has(first(d.name)) && (d.nested || STANDARD_NAMES.has(name))))) {
       add("PG-LEAN-REVIEW-006", "review", `\`${d.kind} ${d.fullName}\` reuses a standard name, so the statement may not mean what it appears to say.`);
     }
-    const at = statementLength(d.body);
+    const at = d.statement.length;
     const type = d.body.slice(0, at);
     let value = d.body.slice(at + 1);
     if (isKeyword(value[0], "fun") || isSym(value[0], "λ")) value = value.slice(value.findIndex((t) => isSym(t, "=>") || isSym(t, "↦")) + 1);
-    if (["def", "abbrev"].includes(d.kind) && isKeyword(type[type.length - 1], "Prop") && value.length === 1 && value[0].n === "True") {
+    if (["def", "abbrev"].includes(d.kind) && (isKeyword(type[type.length - 1], "Prop") || type.length === 1) && value.length === 1 && value[0].n === "True") {
       add("PG-LEAN-REVIEW-008", "review", `\`${d.name}\` is defined as \`True\`, so any theorem that concludes it proves nothing.`);
     }
   }
@@ -477,9 +687,35 @@ function checkDefinitions(parsed, add) {
   }
 }
 
+// `attribute [local instance] Classical.propDecidable`: the usual way to reason classically. All
+// `Decidable` instances of a proposition are equal, so it cannot change what a statement means.
+function isClassicalDecidable({ tokens, decls }, attribute) {
+  if (!attribute.command || attribute.name !== "instance" || !isSym(tokens[attribute.at + 1], "]")) return false;
+  const target = tokens[attribute.at + 2];
+  const after = tokens[attribute.at + 3];
+  return isIdent(target) && target.n === "Classical.propDecidable" && (!after || after.nl) && !decls.some((d) => last(d.name) === "propDecidable");
+}
+
 // Scan a snippet. Returns findings plus the facts the public result reports.
 export function scanLeanPatterns(source) {
-  const parsed = parse(source);
+  const scans = readingsOf(source).map(scanTokens);
+  if (scans.length === 1) return scans[0];
+  const [a, b] = scans;
+  const seen = new Set(a.findings.map((f) => f.rule_id + f.message));
+  return {
+    findings: [...a.findings, ...b.findings.filter((f) => !seen.has(f.rule_id + f.message))],
+    facts: {
+      sorry: a.facts.sorry || b.facts.sorry,
+      native: a.facts.native || b.facts.native,
+      customAxiom: a.facts.customAxiom || b.facts.customAxiom,
+      disallowed: [...new Set([...a.facts.disallowed, ...b.facts.disallowed])],
+    },
+    theorems: [...new Set([...a.theorems, ...b.theorems])],
+  };
+}
+
+function scanTokens(lexed) {
+  const parsed = parse(lexed);
   const { tokens, attributes, inside, starts, decls } = parsed;
   const findings = [];
   const seen = new Set();
@@ -503,13 +739,40 @@ export function scanLeanPatterns(source) {
     add("PG-LEAN-002", "error", `Uses \`${what}\`, which trusts compiled code instead of kernel reduction (\`Lean.ofReduceBool\`, or a per-theorem \`_native\` axiom in newer Lean).`);
   };
   const options = new Map();
-  const startSet = new Set(starts);
+  const bindsStop = tokens.some((t, j) => isKeyword(t, "stop") && [":", ":=", ","].some((v) => isSym(tokens[j + 1], v)));
+  // #eval can reach the environment once anything beyond Init and Std is imported.
+  const evalHasEffects = importsOf(tokens).some((m) => !/^(?:Init|Std)(?:\.|$)/.test(m)) ||
+    tokens.some((t) => t.t === "id" && t.n.split(".").some((part) => META_NAMES.test(part)));
+  const printsItself = decls.some((d) => d.kind === "instance" && d.body.slice(0, d.statement.length).some((t) => isIdent(t) && PRINTING_CLASSES.test(last(t.n))));
 
+  // `native` as a configuration field: `+native`, `native := …` or `{ native }`.
+  let braces = 0;
   let decideSeen = false;
+  const checkNative = (tok, k) => {
+    const next = tokens[k + 1];
+    if (isSym(tokens[k - 1], "+") && !tok.sp) {
+      if (decideSeen || tok.q) foundNative("decide +native");
+      else add("PG-LEAN-REVIEW-002", "review", "Uses a `+native` option; check that it does not run compiled code instead of the kernel.");
+    } else if (isSym(next, ":=")) {
+      // `native := false || true` is not off.
+      const after = tokens[k + 3];
+      const off = isKeyword(tokens[k + 2], "false") && (!after || [")", "}", ","].some((v) => isSym(after, v)) || (after.nl && isIdent(after)));
+      if (!off) foundNative("native := true");
+    } else if (braces > 0 && !isSym(next, ":") && !isFieldName(tokens, k)) {
+      if (decideSeen) foundNative("{ native }");
+      else add("PG-LEAN-REVIEW-002", "review", "Uses `native` inside braces; if this is a `decide` configuration, it turns on compiled code.");
+    }
+  };
+
   tokens.forEach((tok, k) => {
     const prev = tokens[k - 1];
     const next = tokens[k + 1];
-    if (startSet.has(k)) decideSeen = false;
+    if (starts.has(k)) {
+      decideSeen = false;
+      braces = 0;
+    }
+    if (isSym(tok, "{")) braces += 1;
+    else if (isSym(tok, "}")) braces -= 1;
     if (tok.t !== "id" && tok.t !== "name") return;
     const name = last(tok.n);
 
@@ -528,45 +791,41 @@ export function scanLeanPatterns(source) {
     if (tok.n.split(".").some((part) => LOOKALIKE.test(part) && /[A-Za-z]/.test(part))) {
       add("PG-LEAN-REVIEW-014", "review", `Identifier \`${tok.n}\` mixes Latin letters with look-alike letters from another alphabet.`);
     }
+    if (name === "DecideConfig") add("PG-LEAN-REVIEW-002", "review", "Builds a `DecideConfig` value; check that it does not turn on `native`.");
+    if (tok.t === "id" && tok.n === "native") checkNative(tok, k);
     if (tok.t === "name" || tok.q) {
       if (tok.t === "name" && ["sorry", "admit"].includes(name)) foundSorry(`\`${name}`);
-      if (tok.n === "native" && isSym(prev, "+") && !tok.sp) foundNative("+native");
-      if (tok.n === "native" && isSym(next, ":=") && !isKeyword(tokens[k + 2], "false")) foundNative("native := true");
       return;
     }
 
-    // Keywords: only bare tokens count, so `sorry_free`, `Foo.sorry` and «sorry» are ordinary names.
-    const field = isSym(prev, ".") && !tok.sp;
+    // Keywords: only bare tokens count, so `sorry_free`, `Foo.sorry` and «sorry» are ordinary
+    // names. `(x).sorry` is a field, but `.sorry` after a space or line break is a tactic.
+    const field = isFieldName(tokens, k);
     if ((tok.v === "sorry" || tok.v === "admit") && !field) foundSorry(tok.v);
     if (NATIVE_TACTICS.has(tok.v)) foundNative(tok.v);
     if (tok.v === "decide") {
       decideSeen = true;
       const config = isSym(next, "(") && isKeyword(tokens[k + 2], "config") && isSym(tokens[k + 3], ":=");
-      if (config && !isSym(tokens[k + 4], "{")) add("PG-LEAN-REVIEW-002", "review", "`decide` is given a configuration by name; check that it does not turn on `native`.");
+      const updated = config && isSym(tokens[k + 4], "{") && tokens.slice(k + 5, closeOf(tokens, k + 4)).some((t) => isKeyword(t, "with"));
+      if (config && (updated || !isSym(tokens[k + 4], "{"))) add("PG-LEAN-REVIEW-002", "review", "`decide` is given a configuration by name; check that it does not turn on `native`.");
     }
-    if (tok.v === "DecideConfig") add("PG-LEAN-REVIEW-002", "review", "Builds a `DecideConfig` value; check that it does not turn on `native`.");
-    if (tok.v === "native" && isSym(prev, "+") && !tok.sp) {
-      if (decideSeen) foundNative("decide +native");
-      else add("PG-LEAN-REVIEW-002", "review", "Uses a `+native` option; check that it does not run compiled code instead of the kernel.");
-    }
-    if (tok.v === "native" && isSym(next, ":=") && !isKeyword(tokens[k + 2], "false")) foundNative("native := true");
     if (tok.v === "axiom") {
       facts.customAxiom = true;
       disallow("<custom_axiom>");
       add("PG-LEAN-005", "error", `Declares a custom \`axiom\`${isIdent(next) ? ` (\`${next.n}\`)` : ""} instead of proving from Lean 4 kernel axioms.`);
     }
-    if (tok.v === "unsafe") add("PG-LEAN-006", "error", "Contains an `unsafe` declaration or term.");
+    // Inside an attribute it is the priority of an `aesop` rule, not a declaration modifier.
+    if (tok.v === "unsafe" && !inside[k]) add("PG-LEAN-006", "error", "Contains an `unsafe` declaration or term.");
     if (tok.v === "partial") add("PG-LEAN-WARN-006", "warning", "Contains a `partial` definition: sound, but the kernel cannot unfold it.");
     if (tok.v === "stop") {
       const tacticStart = tok.nl || isKeyword(prev, "by") || ["·", ";", "<;>"].some((s) => isSym(prev, s));
       const applied = next && !next.nl && next.t === "sym" && !["·", ";", "<;>", ")"].includes(next.v);
-      const bound = tokens.some((t, j) => isKeyword(t, "stop") && [":", ":=", ","].some((s) => isSym(tokens[j + 1], s)));
-      if (tacticStart && !applied && !bound) foundSorry("stop");
+      if (tacticStart && !applied && !bindsStop) foundSorry("stop");
       else if (!field) add("PG-LEAN-REVIEW-013", "review", "Uses the name `stop`; as a tactic it abandons the proof with `sorry`.");
     }
     if (SEARCH_TACTICS.has(tok.v)) add("PG-LEAN-REVIEW-013", "review", `Uses the search tactic \`${tok.v}\`, which can close the goal with \`sorry\`.`);
 
-    if (RUN_COMMANDS.has(tok.v)) add("PG-LEAN-REVIEW-002", "review", `Runs custom code at check time (\`${tok.v}\`): it can add axioms or change the environment without any of the usual keywords.`);
+    if (RUN_COMMANDS.has(tok.v) || (SIMPROC_COMMAND.test(tok.v) && !field)) add("PG-LEAN-REVIEW-002", "review", `Runs custom code at check time (\`${tok.v}\`): it can add axioms or change the environment without any of the usual keywords.`);
     if (tok.v === "set_option") {
       let value = tokens[k + 2];
       if (isIdent(next)) {
@@ -581,7 +840,7 @@ export function scanLeanPatterns(source) {
         }
       }
     }
-    if (tok.v === "import" && startSet.has(k)) {
+    if (tok.v === "import" && starts.has(k)) {
       let j = k + 1;
       while (isKeyword(tokens[j], "all") || isKeyword(tokens[j], "runtime")) j += 1;
       const module = isIdent(tokens[j]) ? tokens[j].n : "?";
@@ -595,14 +854,14 @@ export function scanLeanPatterns(source) {
     if (tok.v === "#exit") add("PG-LEAN-REVIEW-011", "review", "`#exit` stops the file: Lean never checks anything after it.");
     if (tok.v === "#guard_msgs") add("PG-LEAN-REVIEW-011", "review", "`#guard_msgs` can hide errors, including a proof that failed.");
     if (tok.v === "#eval" || tok.v === "#eval!") {
-      const effects = tokens.some((t) => t.t === "id" && t.n.split(".").some((part) => META_NAMES.test(part)));
       const meta = tokens.slice(k + 1, parsed.endOf(k)).some((t) => t.t === "id" && first(t.n) === "Lean");
-      if (tok.v === "#eval!" || effects || meta) add("PG-LEAN-REVIEW-010", "review", `\`${tok.v}\` in a snippet with IO or metaprogramming: it runs code on the machine that checks the proof.`);
+      if (tok.v === "#eval!" || evalHasEffects || meta) add("PG-LEAN-REVIEW-010", "review", `\`${tok.v}\` in a snippet with imports, IO or metaprogramming: it runs code on the machine that checks the proof, and that code can add an axiom.`);
+      if (printsItself) add("PG-LEAN-REVIEW-010", "review", "`#eval` together with an own printing instance: the output can be made to look like a `#print axioms` report.");
     }
   });
 
   for (const a of attributes) {
-    if (a.erase ? last(a.name) === "instance" : REVIEW_ATTRIBUTES.test(a.name)) {
+    if (a.erase ? last(a.name) === "instance" : REVIEW_ATTRIBUTES.test(a.name) && !isClassicalDecidable(parsed, a)) {
       add("PG-LEAN-REVIEW-009", "review", `Attribute \`${a.erase ? "-" : ""}${a.name}\` can change how code is parsed, compiled or resolved.`);
     }
   }
@@ -610,6 +869,7 @@ export function scanLeanPatterns(source) {
   checkInstances(parsed, add);
   checkHypotheses(parsed, add);
   checkDefinitions(parsed, add);
+  checkMembers(parsed, add);
   for (const p of parsed.problems) {
     add("PG-LEAN-REVIEW-012", "review", `Could not read the source reliably (${p.kind} near line ${parsed.source.slice(0, p.at).split("\n").length}); part of it may be unscanned.`);
   }

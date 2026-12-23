@@ -23,15 +23,37 @@ const SYMBOLS = [
 ].sort((a, b) => b.length - a.length);
 
 // Terms whose string argument is parsed as an interpolated string: `{...}` inside it is code.
-const INTERPOLATING = new Set([
-  "s!", "f!", "m!", "println!", "dbg_trace", "throwError", "reportIssue!", "reportDbgIssue!", "reportEMatchIssue!",
-]);
-const INTERPOLATING_LATER = new Set([
+// These four are part of Lean's prelude, so they always mean this.
+const INTERPOLATING = new Set(["s!", "f!", "println!", "dbg_trace"]);
+// These mean it only after `import Lean`; without it they are ordinary names and `"{"` is plain text.
+const MAYBE_INTERPOLATING = new Set(["m!", "throwError", "reportIssue!", "reportDbgIssue!", "reportEMatchIssue!"]);
+const MAYBE_INTERPOLATING_LATER = new Set([
   "throwErrorAt", "throwNamedError", "throwNamedErrorAt", "logNamedError", "logNamedErrorAt", "logNamedWarning", "logNamedWarningAt",
 ]);
-const TRACE_HEADS = new Set(["trace", "Macro.trace", "trace_goal"]);
+const TRACE_HEADS = new Set(["trace", "trace_goal"]);
+// Interpolating heads that `import Lean` is known to define.
+export const LEAN_INTERPOLATING = new Set([...MAYBE_INTERPOLATING, ...MAYBE_INTERPOLATING_LATER, ...TRACE_HEADS]);
 
-export function tokenizeLean(source) {
+// `#` commands of core Lean. Lean takes the longest known token, so `#evalx` is `#eval x`.
+const HASH_COMMAND = /^#(?:check_tactic_failure|check_assertions|check_failure|check_tactic|check_simp|check|discr_tree_simp_key|discr_tree_key|dump_async_env_state|eval!|eval|exit|grind_lint|guard_panic|guard_expr|guard_msgs|guard|import_path|info_trees|print|reduce|show_deprecated_modules|synth|time|version|where|widget|with_exporting)/;
+
+export const BRACKETS = { "(": ")", "[": "]", "{": "}", "⟨": "⟩", "⦃": "⦄", "@[": "]" };
+export const CLOSERS = new Set(Object.values(BRACKETS));
+
+// Can the token be the end of a term, as opposed to an operator that needs something after it?
+export const endsTerm = (tok) => tok !== undefined && (tok.t !== "sym" || CLOSERS.has(tok.v) || tok.v === "›");
+
+// Is the token at k the field name in `x.name`? A dot with nothing directly before it is a tactic
+// bullet (`.sorry`) or the start of a dotted name, not a field access.
+export function isFieldName(tokens, k) {
+  const dot = tokens[k - 1];
+  return dot !== undefined && dot.t === "sym" && dot.v === "." && !tokens[k].sp && !dot.sp && !dot.nl &&
+    tokens[k - 2] !== undefined && tokens[k - 2].t !== "num" && endsTerm(tokens[k - 2]);
+}
+
+// `reading` decides what a string after a MAYBE head is: "code" (interpolated) or "text". The heads
+// where that made a difference are returned in `ambiguous`; the caller picks a reading or uses both.
+export function tokenizeLean(source, reading = "code") {
   const src = String(source || "");
   const tokens = [];
   const problems = [];
@@ -40,7 +62,9 @@ export function tokenizeLean(source) {
   let i = 0;
   let nl = true;
   let sp = true;
-  let laterInterpolation = false;
+  let later = null; // { head, depth } of a head whose string follows after another argument
+  let depth = 0;
+  const ambiguous = new Set();
 
   const charAt = (k) => (k < src.length ? String.fromCodePoint(src.codePointAt(k)) : "");
   const problem = (kind, at) => problems.push({ kind, at });
@@ -48,6 +72,9 @@ export function tokenizeLean(source) {
     tokens.push({ t, v: src.slice(s, e), n: "", q: false, s, e, nl, sp, ...extra });
     nl = false;
     sp = false;
+    if (t !== "sym") return;
+    if (BRACKETS[src.slice(s, e)]) depth += 1;
+    else if (CLOSERS.has(src.slice(s, e))) depth -= 1;
   };
 
   function comment(start) {
@@ -142,21 +169,23 @@ export function tokenizeLean(source) {
       continue;
     }
     if (c === '"') {
-      const prev = tokens[tokens.length - 1];
+      const at = tokens.length - 1;
+      const prev = tokens[at];
       let interpolated = false;
-      if (prev && prev.t === "id" && !prev.q) {
+      let maybe = "";
+      if (prev && prev.t === "id" && !prev.q && !isFieldName(tokens, at)) {
         interpolated = INTERPOLATING.has(prev.v);
-        if (!interpolated && /^[^.]+!$/.test(prev.v) && prev.v !== "panic!") laterInterpolation = true;
-      } else if (prev && prev.v === "]") {
-        const open = tokens[tokens.length - 3];
-        const head = tokens[tokens.length - 4];
-        interpolated = Boolean(open && open.v === "[" && head && TRACE_HEADS.has(head.v));
+        if (!interpolated && (MAYBE_INTERPOLATING.has(prev.v) || (/^[^.]+!$/.test(prev.v) && prev.v !== "panic!"))) maybe = prev.v;
+      } else if (prev && prev.v === "]" && tokens[at - 1].t === "id" && tokens[at - 2]?.v === "[" && !tokens[at - 2].sp) {
+        const head = tokens[at - 3];
+        interpolated = Boolean(head && head.v === "Macro.trace");
+        if (head && TRACE_HEADS.has(head.v)) maybe = head.v;
       }
+      if (!interpolated && !maybe && later && later.depth === depth) maybe = later.head;
+      if (maybe) later = null;
       const before = tokens.length;
-      const start = i;
-      i = stringText(i, i + 1, interpolated || laterInterpolation);
-      if (laterInterpolation && !interpolated && tokens[before + 1]) problem("string that may be interpolated", start);
-      laterInterpolation = false;
+      i = stringText(i, i + 1, interpolated || (maybe !== "" && reading === "code"));
+      if (maybe && (tokens.length > before + 1 || tokens[before].v.includes("{"))) ambiguous.add(maybe);
       continue;
     }
     if (c === "'" && src[i + 1] !== "'") {
@@ -185,10 +214,22 @@ export function tokenizeLean(source) {
       }
     }
     const tick = c === "`" && (src[i + 1] === "«" || ID_FIRST.test(charAt(i + 1)));
-    if (tick || c === "«" || ID_FIRST.test(c) || (c === "#" && /[a-z]/.test(src[i + 1] || ""))) {
-      const id = identifier(tick || c === "#" ? i + 1 : i);
-      push(tick ? "name" : "id", i, id.end, { n: (c === "#" ? "#" : "") + id.n, q: id.q });
-      if (INTERPOLATING_LATER.has(id.n)) laterInterpolation = true;
+    if (c === "#") {
+      // Anything else after `#` is an operator (`0#w`, `#s`), unless it starts a line like a command
+      // from an imported module (`#find`).
+      const m = HASH_COMMAND.exec(src.slice(i, i + 40));
+      const atLineStart = (i === 0 || src[i - 1] === "\n") && (!tokens.length || endsTerm(tokens[tokens.length - 1]));
+      const end = m ? i + m[0].length : atLineStart && /[a-z]/.test(src[i + 1] || "") ? identifier(i + 1).end : i;
+      if (end > i) {
+        push("id", i, end, { n: src.slice(i, end) });
+        i = end;
+        continue;
+      }
+    }
+    if (tick || c === "«" || ID_FIRST.test(c)) {
+      const id = identifier(tick ? i + 1 : i);
+      push(tick ? "name" : "id", i, id.end, { n: id.n, q: id.q });
+      if (MAYBE_INTERPOLATING_LATER.has(id.n)) later = { head: id.n, depth };
       i = id.end;
       continue;
     }
@@ -214,7 +255,7 @@ export function tokenizeLean(source) {
     i += symbol.length;
   }
   if (interpolation.length) problem("unterminated string", src.length);
-  return { source: src, tokens, comments, problems };
+  return { source: src, tokens, comments, problems, ambiguous: [...ambiguous] };
 }
 
 // Source text with comments replaced by a space (newlines kept). Strings and «names» are untouched.
