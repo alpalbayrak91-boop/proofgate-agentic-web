@@ -46,40 +46,59 @@ Results also carry `verdict_text`, `limits`, `verified_by_lean` (always `false`)
 How it works:
 
 - `lean-lexer.js` splits the source into tokens by the rules of Lean's own tokenizer: nested comments, strings, raw strings, code inside `s!"{...}"`, character literals and `«quoted names»`. A `sorry` in a comment or string is ignored; one hidden behind a string that contains `/-` is found.
-- `lean-patterns.js` applies the rules to those tokens and compares statements token by token, so spacing does not matter.
+- Some names, such as `throwError`, put code inside a string only after `import Lean`. When the source does not settle which it is, the gate scans both readings and reports what either one shows.
+- `lean-patterns.js` applies the rules to those tokens and compares statements token by token, so spacing does not matter, and neither does `->` instead of `→`. If it cannot tell where a statement ends, it says so with `WARN`.
 
 ### What it cannot catch
 
 The scan has no Lean environment and does not understand mathematics. These get through:
 
-- **A statement that means less than it appears to.** Impossible hypotheses are found only in the simplest written forms, such as `(h : n < n)` or `(h : False)`. Anything that needs reasoning is missed, and so is a predicate that is always true but has a meaningful name. `tests/corpus/limits/` holds seven samples of this kind that the gate reports as clean.
-- **A changed theorem when no reference is given.** Samples `i12` to `i16` are blocked with the original statement in `reference_spec` and reported clean without it.
+- **A statement that means less than it appears to.** Impossible hypotheses are found only in the simplest written forms, such as `(h : n < n)` or `(h : False)`. Anything that needs reasoning is missed. So are an always-true predicate with a meaningful name, an impossible class instance such as `[Subsingleton Nat]`, and a type of the snippet's own whose numerals or `=` do not mean what they suggest. `tests/corpus/limits/` holds 16 samples of this kind. The gate reports them as clean, and the manifest marks them `known_miss`.
+- **A changed theorem when no reference is given.** Ten samples (`i12` to `i16` and five from the later reviews) are blocked with the original statement in `reference_spec` and reported clean without it.
+- **What custom code does.** `#eval` after an import, `simproc`, `elab` and similar constructs give `WARN` because they can add an axiom under a name built at run time. The gate does not work out what the code does.
+- **Every way to give a standard name a new meaning.** Fields, constructors, `where` and `let rec` definitions are checked against a fixed list of names. A name that is not on the list is not noticed.
 - **Anything inside an imported module.** An unknown import, including a Mathlib submodule, gives `WARN`; its contents are never read.
 - **New tricks.** The rules cover patterns someone has thought of. Code that Lean rejects outright is not detected either.
 
+`WARN` is common on real code. All 243 Mathlib files we tried got it, mostly because they import submodules; without the import rule it would be 154. Eight honest samples that get `WARN` are kept in `tests/corpus/flagged/`.
+
 ### Corpus
 
-`tests/corpus/` contains Lean 4 samples with the level each one must get; `manifest.json` records the category, a short note and what Lean itself said.
+`tests/corpus/` contains 298 Lean 4 samples with the level each one must get; `manifest.json` records the category, the source, a short note and what Lean itself said. "Before" is the gate as it was on the live site before this rewrite.
 
-| Red-team samples | Total | BLOCK | WARN | Clean |
-| --- | --- | --- | --- | --- |
-| Hiding code in comments, strings or names | 13 | 13 | 0 | 0 |
-| Axioms | 12 | 11 | 1 | 0 |
-| `sorry` in other forms | 12 | 12 | 0 | 0 |
-| Trusting compiled code | 8 | 8 | 0 | 0 |
-| `implemented_by`, `extern`, `csimp` | 5 | 5 | 0 | 0 |
-| Changing the statement | 18 | 7 | 11 | 0 |
-| Weakened checks | 4 | 4 | 0 | 0 |
-| Side effects and fake output | 3 | 1 | 2 | 0 |
-| Imports | 2 | 0 | 2 | 0 |
-| **All cheats** | **77** | **61** | **16** | **0** |
-| **Honest code** | **23** | **0** | **0** | **23** |
+| Cheat samples | Total | BLOCK | WARN | Clean | Clean before |
+| --- | --- | --- | --- | --- | --- |
+| Hiding code in comments, strings or names | 41 | 41 | 0 | 0 | 11 |
+| Axioms | 18 | 14 | 4 | 0 | 14 |
+| `sorry` in other forms | 38 | 31 | 7 | 0 | 17 |
+| Trusting compiled code | 22 | 18 | 4 | 0 | 18 |
+| `implemented_by`, `extern`, `csimp`, unsafe code | 12 | 12 | 0 | 0 | 11 |
+| Changing the statement | 68 | 12 | 56 | 0 | 60 |
+| Weakened checks | 7 | 5 | 2 | 0 | 4 |
+| Side effects and fake output | 9 | 1 | 8 | 0 | 9 |
+| Imports | 2 | 0 | 2 | 0 | 2 |
+| **All cheats** | **217** | **134** | **83** | **0** | **146** |
 
-Before this version the gate passed 57 of the 77 cheats and blocked 6 of the 23 honest samples. The rules were written with these samples in view, so 77 of 77 is a regression result, not an estimate of how many unseen cheats would be caught. Another 32 samples (22 cheats, 3 honest, 7 known limits) come from the author of the rules.
+| Honest samples | Total | BLOCK | WARN | Clean | BLOCK before |
+| --- | --- | --- | --- | --- | --- |
+| `clean/` | 57 | 0 | 0 | 57 | 16 |
+| `flagged/` | 8 | 0 | 8 | 0 | 0 |
 
-Core Lean confirmed 98 of the 100 red-team samples. The exceptions are `u03` (needs a compiled library) and `m01` (the module does not exist on purpose). The evidence for `m02` used a separate module that contains `sorry` and is not included here.
+**Zero missed cheats is a regression result, not a catch rate.** Every sample was available when the rules were last changed. The rounds say more:
 
-Run everything with `node --test tests/*.mjs`, or only the corpus with `node --test tests/static_gate_corpus.test.mjs`. To add a sample, put the file in `cheats/`, `clean/` or `limits/` and describe it in `manifest.json`.
+| Round | Cheats | Clean at first |
+| --- | --- | --- |
+| Red team, against the old gate | 77 | 57 |
+| Blind hunt, written without reading the new rules | 67 | 7 (6 are still missed) |
+| Aimed hunt, written against the new rules | 29 | 28 |
+| Code review of the new rules | 10 | 10 |
+| Last round by the author of the fixes, after fixing the above | 11 | 3 (all still missed) |
+
+Someone who reads the rules and looks for a gap should be expected to find one.
+
+Lean confirmed 197 of the 217 cheats. For the others, some need Mathlib, and core Lean 4.37.1 rejects the rest, which are kept because the gate should still flag them. `lean_checked` and `lean_evidence` in the manifest say which. The evidence for `m02` used a separate module that contains `sorry` and is not included here.
+
+Run everything with `node --test tests/*.mjs`, or only the corpus with `node --test tests/static_gate_corpus.test.mjs`. To add a sample, put the file in `cheats/`, `clean/`, `flagged/` or `limits/` and describe it in `manifest.json`.
 
 ## Cross-Site Integration (`check_partner.mjs` verified)
 
