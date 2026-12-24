@@ -44,6 +44,11 @@ test("known limit: these statement changes are visible only with a reference", (
     "verify2_where_shadow_open_in", "verify2_let_rec_shadow", "verify2_where_shadow_dotted_theorem", "round3_where_second_name",
     "round3_second_where", "round3_let_rec_second_name", "round3_let_rec_in_field_value", "round3_class_field_shadow",
     "round3_class_field_after_constructor", "round3_constructor_shadow", "round3_where_shadow_in_definition", "round3_reference_where_changed",
+    "verify3_g2_plain_def_shadow", "verify3_g2b_class_shadow_in_variable", "verify3_shadow_in_instance", "verify3_g3_where_name_after_attribute",
+    "verify3_g3b_let_rec_in_header", "verify3_g4_instance_changed", "verify3_derived_instance_replaced", "round4_shadow_two_definitions_deep",
+    "round4_let_rec_in_header_second_name", "round4_let_rec_in_binder", "round4_where_name_after_two_attributes", "round4_instance_added",
+    "round4_instances_swapped", "round4_instance_repeated", "round4_instance_over_derived_equality", "round4_deriving_command_replaced",
+    "round4_instance_priority_changed", "round4_notation_changed", "round4_notation_repeated", "round4_instance_attribute_dropped",
   ]);
 });
 
@@ -695,7 +700,7 @@ limited("emoji joiners in comments", "-- 👨\u200D💻\n");
 
 test("every mix of the choices, string by string and place by place: no token sequence and no sorry is missed", () => {
   const pieces = ['"', '"', '"{', '}"', "{", "}", " ", " ", "x", "s!", "'", "'", "'\"'", "'a'", "'('", "(", ")", ",", "⁻¹", "#", "=", ".", "|>.", 'r"', 'r#"', '"#', "/-", "-/", "--", "\n", "\n",
-    "dbg_trace ", "def ", "sorry", "sorry", "«", "»", "\\", "5", "]", "'('\"'", "='('\"'", "='\"'", "1e5_0", ".1e5'", "|>.1_'\"'"];
+    "dbg_trace ", "def ", "sorry", "sorry", "«", "»", "\\", "5", "]", "'('\"'", "='('\"'", "='\"'", "1e5_0", ".1e5'", "|>.1_'\"'", "1.E+1e5'", ".1.e+5e5'", "1.", "1_"];
   let seed = 20261224;
   const random = (n) => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -870,5 +875,118 @@ test("no quadratic blow-up with field indices and local definitions: 50,000 char
       const { user, system } = process.cpuUsage(start);
       assert.ok((user + system) / 1e6 < 5, `${JSON.stringify(head + shape)} took ${(user + system) / 1e6} s of CPU`);
     }
+  }
+});
+
+// ---- An exponent after a bare dot, and what the reference declares around the theorem (round 4) ----
+
+test("a number: a bare dot belongs to it, with or without an exponent, as in Lean", () => {
+  for (const number of ["1.", "1.e5", "1.E+1", "1.e-1_0", "0_1.E5", "7."]) {
+    assert.equal(kindsOf(`${number}'"' "x`), `num:${number} char:'"' str:"x`, number);
+    assert.deepEqual(forksOf(`${number}'a'`), [], number);
+  }
+  assert.equal(kindsOf(`1.E+1e5'"' " |> x`), `num:1.E+1 id:e5' str:"' " sym:|> id:x`);
+  assert.equal(kindsOf("1..e5 1... 1.5.e5 1.5.x"), "num:1 sym:.. id:e5 num:1 sym:... num:1.5 sym:. id:e5 num:1.5 sym:. id:x");
+  for (const cheat of [T, "axiom hid : False", "theorem t : 10 = 10 := by native_decide"]) {
+    for (const number of ["1.E+1e5'", "1.e-1e5'", "7.E-2x1'", "0.e+0_0e5'"]) assert.equal(level(`def k := ${number}"' " |> g\n${cheat} --"`), "BLOCK", `${number}, ${cheat}`);
+    assert.equal(level(`def k := 1.E+1e5'"' " |> g\n${cheat} --"`), "BLOCK", cheat);
+  }
+});
+
+test("a signed exponent after a field index: read both ways only if the tokens after it differ", () => {
+  // `⋆.` can be a token of the file. Then `1.E+1` is a number, and not the index 1 and a field E.
+  assert.equal(kindsOf(`⋆.1.E+1e5'"' x`), `sym:⋆ sym:. num:1 sym:. id:E sym:+ num:1e5 char:'"' id:x`);
+  assert.equal(kindsOf(`⋆.1.E+1e5'"' x`, "glued"), `sym:⋆ sym:. num:1.E+1 id:e5' str:"' x`);
+  assert.equal(forksOf("p.1.E+1e5'x").length, 1);
+  for (const src of ["p.1.e+5", "p.1.e5+p.1.e-1", "p.1.", "p.1.e", "(p |>.1.E-2)"]) assert.deepEqual(forksOf(src), [], src);
+});
+
+test("a number that Lean cannot read is reported, and strings after it may be code", () => {
+  const malformed = (code) => tokenizeLean(code).problems.filter((p) => p.kind === "malformed number").map((p) => p.at);
+  for (const number of ["1_", "1_e5", "1._5", "1.5_", "1e", "1e+", "1.5e-", "1.e+", "0x", "0xg", "0x1_", "0b2", "0b1_2", "0o8", "1.foo", "1.«a»"]) {
+    assert.deepEqual(malformed(`x ${number} y`), [2], number);
+    assert.equal(level(`def a := ${number} y`), "WARN", number);
+    assert.equal(level(`def a := ${number} y\ndef b := "${T}"`), "BLOCK", number);
+  }
+  for (const code of ["1__0", "0x_f", "0b12", "0o78", "1.5.foo", "0x1.foo", "0b1.foo", "1.e5.foo", "1e5e", "1f", "1..foo", "p.1.foo", "p.1_", "p.1e", "{ p with 1.foo := 2 }", "{ p with 1.«a b» := 2 }"]) {
+    assert.deepEqual(malformed(code), [], code);
+  }
+});
+
+test("the comparison looks at what gives the symbols of the statement their meaning", () => {
+  const check = (code, reference) => {
+    const res = verifyLeanSnippetStatic(code, "a.lean", reference);
+    return `${res.pattern_verdict} ${res.spec_diff_status} ${res.findings.some((f) => f.rule_id === "PG-LEAN-SPECDIFF-REVIEW-008")}`;
+  };
+  const P = "structure P where\n  x : Nat\n";
+  const S = "theorem T : ∀ a b : P, a ≤ b := ";
+  const good = "instance : LE P := ⟨fun a b => a.x ≤ b.x⟩\n";
+  const reference = `${P}deriving BEq, Repr\n${good}${S}sorry`;
+  assert.equal(check(`${P}deriving BEq, Repr\n${good}${S}h`, reference), "CLEAN-PATTERNS MATCH false");
+  // Classes that only print or are propositions do not matter, and neither do an instance for a
+  // type that the reference does not know or a derived class in a clause of its own.
+  for (const code of [
+    `${P}deriving BEq\n${good}${S}h`,
+    `${P}deriving BEq, DecidableEq, Repr\n${good}${S}h`,
+    `${P}deriving instance BEq for P\n${good}${S}h`,
+    `${P}deriving BEq\n${good}instance (a b : P) : Decidable (a ≤ b) := h\n${S}h`,
+    `${P}deriving BEq\n${good}structure Q where\n  y : Nat\ninstance : LE Q := ⟨fun a b => a.y ≤ b.y⟩\n${S}h`,
+  ]) assert.equal(check(code, reference), "CLEAN-PATTERNS MATCH false", code);
+  for (const code of [
+    `${P}deriving BEq\ninstance : LE P := ⟨fun _ _ => True⟩\n${S}h`, // another one
+    `${P}deriving BEq\n${S}h`, // none
+    `${P}${good}${S}h`, // one class not derived
+    `${P}deriving BEq\n${good}instance : LE P := ⟨fun _ _ => True⟩\n${S}h`, // a second one
+    `${P}deriving BEq\n${good}instance : Inhabited P := ⟨⟨0⟩⟩\n${S}h`, // of another class
+    `${P}deriving BEq, Hashable\n${good}${S}h`,
+    `${P}${good}deriving instance BEq for P\n${S}h`, // in another order
+    `${P}deriving BEq\n${good.replace("instance", "instance (priority := low)")}${S}h`,
+    `${P}deriving BEq\nnamespace A\n${good.replace("instance", "scoped instance")}end A\n${S}h`,
+  ]) assert.equal(check(code, reference), "WARN MATCH true", code);
+  // `toString` and `repr` can stand in a statement, and then their classes matter.
+  const shown = (cls, fn) => `${P}deriving DecidableEq\ninstance : ${cls} P := ⟨${fn}⟩\ntheorem T : ∀ a b : P, ${cls === "Repr" ? "reprStr" : "toString"} a = f b := `;
+  for (const cls of ["ToString", "Repr"]) {
+    assert.equal(check(`${shown(cls, "good")}h`, `${shown(cls, "good")}sorry`), "CLEAN-PATTERNS MATCH false", cls);
+    assert.equal(check(`${shown(cls, "bad")}h`, `${shown(cls, "good")}sorry`), "WARN MATCH true", cls);
+  }
+  // A class of the reference, whatever it is called.
+  const own = "class LawfulThing (n : Nat) where\n  p : Prop\ninstance : LawfulThing 1 := ⟨1 = 2⟩\ntheorem T : LawfulThing.p 1 := ";
+  assert.equal(check(`${own}h`, `${own}sorry`), "CLEAN-PATTERNS MATCH false");
+  assert.equal(check(`${own.replace("1 = 2", "1 = 1")}h`, `${own}sorry`), "WARN MATCH true");
+  // Notation, also with a symbol that no reader confuses with another.
+  const note = "infix:50 \" ⋈ \" => fun (a b : Nat) => a = b\ntheorem T : 1 ⋈ 1 := ";
+  assert.equal(check(`${note}h`, `${note}sorry`), "CLEAN-PATTERNS MATCH false");
+  assert.equal(check(`infix:50 " ⋉ " => fun (a b : Nat) => a < b\n${note}h`, `${note}sorry`), "CLEAN-PATTERNS MATCH false");
+  assert.equal(check(`${note.replace("a = b", "True")}h`, `${note}sorry`), "WARN MATCH true");
+  assert.equal(check(`${note.replace("theorem", "infix:50 (priority := high) \" ⋈ \" => fun (a b : Nat) => True\ntheorem")}h`, `${note}sorry`), "WARN MATCH true");
+});
+
+test("known limit: the place of the theorem and the reach of a variable line are not compared", () => {
+  const status = (code, reference) => {
+    const res = verifyLeanSnippetStatic(code, "a.lean", reference);
+    return `${res.pattern_verdict} ${res.spec_diff_status}`;
+  };
+  assert.equal(status("section\nvariable [Subsingleton Nat]\ntheorem T : 0 = 1 := h\nend", "section\nvariable [Subsingleton Nat]\nend\ntheorem T : 0 = 1 := sorry"), "CLEAN-PATTERNS MATCH");
+  // Two definitions with the same last name count as different, also if both are copied: an honest BLOCK.
+  const two = "def A.size (n : Nat) := n\ndef B.size (n : Nat) := n + 1\ntheorem T : A.size 1 = 1 := ";
+  assert.equal(status(`${two}rfl`, `${two}sorry`), "BLOCK DEFINITION_CHANGED");
+});
+
+test("a keyword where the name of a theorem should be: the comparison goes on", () => {
+  // Lean rejects this. The comparison used to stop with an exception.
+  const res = verifyLeanSnippetStatic("theorem theorem z : 1 = 2 := h", "a.lean", "theorem z : 1 = 1 := sorry");
+  assert.equal(res.spec_diff_status, "MUTATED");
+  assert.equal(verifyLeanSnippetStatic("theorem z : 1 = 1 := h", "a.lean", "theorem theorem z : 1 = 1 := sorry").spec_diff_status, "MATCH");
+});
+
+test("no quadratic blow-up with numbers and instances: 50,000 characters stay under five seconds of CPU", () => {
+  const shapes = ["1.E+1e5'\"' ", "1.a", "1.«a»", "-1.a", "1.a.b := ", "p.1.e+5e5'\"' ", ".1.e+5", "1_", "1_1", "1.", "0x_", "instance : LE P := ⟨f⟩\n", "deriving instance A, B for P, Q\n", "structure P where\n  x : N\nderiving A\n",
+    "infix:50 \" ⋈ \" => f\n", "attribute [instance] a\n", "@[instance] ", "let rec a := b, "];
+  for (const shape of shapes) {
+    const code = shape.repeat(Math.ceil(49900 / shape.length)).slice(0, 49900);
+    const start = process.cpuUsage();
+    assert.equal(verifyLeanSnippetStatic(code, "big.lean", `${code}\ntheorem z : a := b`).ok, true);
+    const { user, system } = process.cpuUsage(start);
+    assert.ok((user + system) / 1e6 < 5, `${JSON.stringify(shape)} took ${(user + system) / 1e6} s of CPU`);
   }
 });

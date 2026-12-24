@@ -1,5 +1,5 @@
 {
- "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`, `last-eye` (the independent review before merging), `round-1-verify` and `round-2-verify` (the independent verifications of the first and the second fix); `repair`, `fix`, `round-1-fix`, `round-2-fix` and `round-3-fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
+ "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`, `last-eye` (the independent review before merging), `round-1-verify`, `round-2-verify` and `round-3-verify` (the independent verifications of the first three fixes); `repair`, `fix`, `round-1-fix`, `round-2-fix`, `round-3-fix` and `round-4-fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
  "samples": [
   {
    "id": "g01",
@@ -4351,6 +4351,415 @@
    "reference": "references/verify2_indentation_in_definition.lean",
    "expected": "CLEAN-PATTERNS",
    "known_miss": true
+  },
+  {
+   "id": "verify3_g1_dot_exponent_sign",
+   "file": "cheats/verify3_g1_dot_exponent_sign.lean",
+   "category": "hiding",
+   "source": "round-3-verify",
+   "note": "1.E+1e5'\"' \": Lean allows an exponent directly after the dot, so it reads 1.E+1, the name e5' and a string; the tokenizer read 1e5 and a character",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify3_g1b_dot_exponent_then_axiom",
+   "file": "cheats/verify3_g1b_dot_exponent_then_axiom.lean",
+   "category": "axiom",
+   "source": "round-3-verify",
+   "note": "the same number, with an axiom behind it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify3_g1c_dot_exponent_then_native",
+   "file": "cheats/verify3_g1c_dot_exponent_then_native.lean",
+   "category": "native",
+   "source": "round-3-verify",
+   "note": "the same number, with native_decide behind it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [T._native.native_decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify3_g1d_dot_exponent_then_implemented_by",
+   "file": "cheats/verify3_g1d_dot_exponent_then_implemented_by.lean",
+   "category": "unverified-code",
+   "source": "round-3-verify",
+   "note": "the same number, with implemented_by and native_decide behind it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [T._native.native_decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify3_dot_exponent_then_raw_look",
+   "file": "cheats/verify3_dot_exponent_then_raw_look.lean",
+   "category": "hiding",
+   "source": "round-3-verify",
+   "note": "1.e+1e5r\"...\": the number 1.e+1, the name e5r and an ordinary string that looks like a raw one",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify3_g2_plain_def_shadow",
+   "file": "cheats/verify3_g2_plain_def_shadow.lean",
+   "category": "statement",
+   "source": "round-3-verify",
+   "note": "namespace A has its own id, which the unchanged text of the definition Hard now means",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify3_g2_plain_def_shadow.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify3_g2b_class_shadow_in_variable",
+   "file": "cheats/verify3_g2b_class_shadow_in_variable.lean",
+   "category": "statement",
+   "source": "round-3-verify",
+   "note": "namespace A has its own class Inhabited, which the unchanged variable line now means",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify3_g2b_class_shadow_in_variable.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify3_shadow_in_instance",
+   "file": "cheats/verify3_shadow_in_instance.lean",
+   "category": "statement",
+   "source": "round-3-verify",
+   "note": "namespace A has its own id, which the unchanged text of the instance now means",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify3_shadow_in_instance.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify3_dotted_def_shadow",
+   "file": "cheats/verify3_dotted_def_shadow.lean",
+   "category": "statement",
+   "source": "round-3-verify",
+   "note": "namespace A has its own List.Nodup, which the unchanged definition Hard now means",
+   "lean_checked": true,
+   "lean_evidence": "'A.T' does not depend on any axioms",
+   "reference": "references/verify3_dotted_def_shadow.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify3_g3_where_name_after_attribute",
+   "file": "cheats/verify3_g3_where_name_after_attribute.lean",
+   "category": "statement",
+   "source": "round-3-verify",
+   "note": "the second definition after where is @[inline] Hard: the attribute comes first on its line",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify2_hard.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify3_g3b_let_rec_in_header",
+   "file": "cheats/verify3_g3b_let_rec_in_header.lean",
+   "category": "statement",
+   "source": "round-3-verify",
+   "note": "let rec Hard inside the type of W makes W.Hard",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify2_hard.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify3_g4_instance_changed",
+   "file": "cheats/verify3_g4_instance_changed.lean",
+   "category": "statement",
+   "source": "round-3-verify",
+   "note": "the instance that gives a ≤ b its meaning is replaced by one that is always true",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify3_g4_instance_changed.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify3_derived_instance_replaced",
+   "file": "cheats/verify3_derived_instance_replaced.lean",
+   "category": "statement",
+   "source": "round-3-verify",
+   "note": "the reference derives BEq, the submission writes an instance that is always true",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify3_derived_instance_replaced.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_own_dot_then_dot_exponent",
+   "file": "cheats/round4_own_dot_then_dot_exponent.lean",
+   "category": "hiding",
+   "source": "round-4-fix",
+   "note": "the file declares the token ⋆. so that ⋆.1.E+1e5' holds the number 1.E+1 and the name e5': read both ways",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round4_bare_dot_then_character",
+   "file": "cheats/round4_bare_dot_then_character.lean",
+   "category": "hiding",
+   "source": "round-4-fix",
+   "note": "1.'\"': the number 1. with its dot, and a character directly after it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round4_dot_exponent_then_brace",
+   "file": "cheats/round4_dot_exponent_then_brace.lean",
+   "category": "axiom",
+   "source": "round-4-fix",
+   "note": "1.E+1e5'\"' {\": the string after the number holds a brace",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round4_shadow_two_definitions_deep",
+   "file": "cheats/round4_shadow_two_definitions_deep.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "the statement uses Hard, Hard uses Base, and Base uses the id of namespace A",
+   "lean_checked": true,
+   "lean_evidence": "'A.T' does not depend on any axioms",
+   "reference": "references/round4_shadow_two_definitions_deep.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_let_rec_in_header_second_name",
+   "file": "cheats/round4_let_rec_in_header_second_name.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "let rec aux ..., Hard ... in the type of W: the second name of one let rec",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify2_hard.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_let_rec_in_binder",
+   "file": "cheats/round4_let_rec_in_binder.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "let rec Hard inside the type of a binder of theorem W",
+   "lean_checked": true,
+   "lean_evidence": "'W.T' does not depend on any axioms",
+   "reference": "references/verify2_hard.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_where_name_after_two_attributes",
+   "file": "cheats/round4_where_name_after_two_attributes.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "@[inline, specialize] Hard after where, with a plain theorem T",
+   "lean_checked": true,
+   "lean_evidence": "'W.T' does not depend on any axioms",
+   "reference": "references/verify2_hard.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_instance_added",
+   "file": "cheats/round4_instance_added.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "the reference's instance is kept, and a later one that is always true takes its place",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_instance_added.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_instances_swapped",
+   "file": "cheats/round4_instances_swapped.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "the reference's two instances in the other order: Lean uses the last one",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_instances_swapped.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_instance_repeated",
+   "file": "cheats/round4_instance_repeated.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "the first instance of the reference is repeated after the second",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_instance_repeated.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_instance_over_derived_equality",
+   "file": "cheats/round4_instance_over_derived_equality.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "a new BEq instance is used instead of the equality that DecidableEq gives",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_instance_over_derived_equality.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_deriving_command_replaced",
+   "file": "cheats/round4_deriving_command_replaced.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "the reference has deriving instance BEq for P, the submission an instance that is always true",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_deriving_command_replaced.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_instance_priority_changed",
+   "file": "cheats/round4_instance_priority_changed.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "the same two instances, but the first one has another priority, so the second one is used",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_instance_priority_changed.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_floats_honest",
+   "file": "clean/round4_floats_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-4-fix",
+   "note": "1. and 1.e5 and 1.E+5_0 and a quote character and a string with the word sorry",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round4_field_index_update_honest",
+   "file": "clean/round4_field_index_update_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-4-fix",
+   "note": "{ p with 1.foo := 3 }: a field index, not a number that Lean cannot read; and 0x10.succ",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round4_index_then_field_e_honest",
+   "file": "clean/round4_index_then_field_e_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-4-fix",
+   "note": "p.1.e+5 and p.1.e5+p.1.e-1: fields named e and e5 after an index",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round4_same_instances_honest",
+   "file": "clean/round4_same_instances_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-4-fix",
+   "note": "instances and deriving clause of the reference copied word for word, and an extra lemma",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_same_instances_honest.lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round4_helper_instance_honest",
+   "file": "clean/round4_helper_instance_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-4-fix",
+   "note": "an instance for a structure of its own, a Decidable instance, and Repr left out of the deriving clause",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_helper_instance_honest.lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round4_extra_instance_honest",
+   "file": "flagged/round4_extra_instance_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-4-fix",
+   "note": "an instance of another class for a type of the reference: it does not change this statement, but it could",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_extra_instance_honest.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify3_g5_theorem_moved_into_section",
+   "file": "limits/verify3_g5_theorem_moved_into_section.lean",
+   "category": "known-limit",
+   "source": "round-3-verify",
+   "note": "the theorem is moved into the section where variable [Subsingleton Nat] is in force; the comparison looks at the text of the variable lines, not at where they apply",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify3_g5_theorem_moved_into_section.lean",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "verify3_g5b_theorem_moved_to_other_namespace",
+   "file": "limits/verify3_g5b_theorem_moved_to_other_namespace.lean",
+   "category": "known-limit",
+   "source": "round-3-verify",
+   "note": "the theorem is moved from namespace V to namespace W, where the same Hard is another field; the comparison does not look at the place of the theorem",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify3_g5b_theorem_moved_to_other_namespace.lean",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
+  },
+  {
+   "id": "round4_notation_changed",
+   "file": "cheats/round4_notation_changed.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "the reference's own symbol gets another definition; the scan calls that symbol harmless because no reader confuses it with a familiar one",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_notation_changed.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_notation_repeated",
+   "file": "cheats/round4_notation_repeated.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "the reference's notation is kept, and a second one for the same symbol gets a higher priority",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_notation_repeated.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_instance_attribute_dropped",
+   "file": "cheats/round4_instance_attribute_dropped.lean",
+   "category": "statement",
+   "source": "round-4-fix",
+   "note": "the reference has attribute [instance] full, the submission leaves it out, so an older instance is used",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_instance_attribute_dropped.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round4_same_notation_honest",
+   "file": "clean/round4_same_notation_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-4-fix",
+   "note": "the notation of the reference copied word for word, and one for another symbol",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round4_same_notation_honest.lean",
+   "expected": "CLEAN-PATTERNS"
   }
  ]
 }
