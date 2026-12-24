@@ -40,6 +40,10 @@ test("known limit: these statement changes are visible only with a reference", (
   assert.deepEqual(missed.map((s) => s.id), [
     "i12", "i13", "i14", "i15", "i16", "aimed_w12_quote_decoy", "aimed_w13_card_trunc", "review_d3", "review_d4", "review_d9",
     "verify_h05_root_prefix", "round2_root_prefix_dropped",
+    "verify2_r03_where_shadow_root", "verify2_n13_where_shadow", "verify2_where_shadow_quoted_name", "verify2_where_shadow_attribute",
+    "verify2_where_shadow_open_in", "verify2_let_rec_shadow", "verify2_where_shadow_dotted_theorem", "round3_where_second_name",
+    "round3_second_where", "round3_let_rec_second_name", "round3_let_rec_in_field_value", "round3_class_field_shadow",
+    "round3_class_field_after_constructor", "round3_constructor_shadow", "round3_where_shadow_in_definition", "round3_reference_where_changed",
   ]);
 });
 
@@ -691,7 +695,7 @@ limited("emoji joiners in comments", "-- 👨\u200D💻\n");
 
 test("every mix of the choices, string by string and place by place: no token sequence and no sorry is missed", () => {
   const pieces = ['"', '"', '"{', '}"', "{", "}", " ", " ", "x", "s!", "'", "'", "'\"'", "'a'", "'('", "(", ")", ",", "⁻¹", "#", "=", ".", "|>.", 'r"', 'r#"', '"#', "/-", "-/", "--", "\n", "\n",
-    "dbg_trace ", "def ", "sorry", "sorry", "«", "»", "\\", "5", "]", "'('\"'", "='('\"'", "='\"'"];
+    "dbg_trace ", "def ", "sorry", "sorry", "«", "»", "\\", "5", "]", "'('\"'", "='('\"'", "='\"'", "1e5_0", ".1e5'", "|>.1_'\"'"];
   let seed = 20261224;
   const random = (n) => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -742,4 +746,129 @@ test("every mix of the choices, string by string and place by place: no token se
     }
   }
   assert.ok(count.one > 300 && count.several > 300 && count.shown > 100, JSON.stringify(count));
+});
+
+// ---- Where a number ends, and names that other declarations make (round 3) ----
+
+test("a number: the exponent can hold _, as in Lean", () => {
+  for (const number of ["1e5_0", "1E5__0", "1e-5_0", "1e+5_0", "1.5e5_0", "1_0.2_5e1_0", "1e5", "1_000", "0xf_f", "0b1_0", "0o1_7"]) {
+    assert.equal(kindsOf(`${number}'"' x`), `num:${number} char:'"' id:x`, number);
+    assert.deepEqual(forksOf(`${number}'"' x`), [], number);
+    assert.equal(kindsOf(`${number}sorry`), `num:${number} id:sorry`, number);
+    for (const cheat of [T, "axiom hid : False", "theorem t : 10 = 10 := by native_decide", "@[implemented_by b] def c : Bool := false"]) {
+      assert.equal(level(`def k : Id Char := do let _v := ${number}'"' |> pure\n${cheat} --"`), "BLOCK", `${number}, then ${cheat}`);
+    }
+    assert.equal(level(`def k := [${number}]\ndef c := '"'\ndef msg := "no sorry here"`), "CLEAN-PATTERNS", number);
+  }
+  // `1.e5` is one number for Lean and a name after a dot here; a quote in that name is read both ways.
+  assert.equal(level(`def k : Id Char := do let _v : Float := 1.e5_0'"' |> pure\n${T} --"`), "BLOCK");
+});
+
+test("a digit directly after a dot is a field index, or the start of a number if a token ends in the dot", () => {
+  for (const dot of ["p.", "p |>."]) {
+    for (const [digits, name] of [["1", "e5'"], ["1", "E5'"], ["1", "_'"], ["12", "_0'"]]) {
+      const src = `${dot}${digits}${name}"' " x`;
+      assert.ok(kindsOf(src).endsWith(`num:${digits} id:${name} str:"' " id:x`), src);
+      assert.deepEqual(forksOf(src), [dot.length], src);
+    }
+    assert.ok(kindsOf(`${dot}1e5'"' x`, "glued").endsWith(`. num:1e5 char:'"' id:x`), dot);
+  }
+  assert.equal(kindsOf("p.1.2e5' x"), "id:p sym:. num:1 sym:. num:2 id:e5' id:x");
+  // One reading: ordinary field indices, a field after an index, and a number after a space, `..` or `...`.
+  for (const src of ["p.1", "p.1.2", "p.2.1.2.x", "p.1.e1", "(p |>.1.2)", "xs[0]!.1", "f p.1 p.2", "p.1'", "p.2e'", "1.5e5'a'", "0..1e5", "0...1e5", "x . 1e5"]) {
+    assert.deepEqual(forksOf(src), [], src);
+    assert.equal(kindsOf(src), kindsOf(src, "glued"), src);
+  }
+  assert.equal(kindsOf("p.1.2"), "id:p sym:. num:1 sym:. num:2");
+  // A cheat is blocked in either reading, whatever stands before the dot.
+  for (const before of ["p", "p.2", "xs[0]!", "(p)", "«p»", "w⁻¹", "p |>", "f.{u}", "'a'", "\"s\""]) {
+    for (const cheat of [T, "axiom hid : False", "theorem t : 10 = 10 := by native_decide"]) {
+      assert.equal(level(`def k := ${before}.1e5'"' " |> g\n${cheat} --"`), "BLOCK", `${before}, name, ${cheat}`);
+      assert.equal(level(`def k := ${before}.1e5'"' |> g\n${cheat} --"`), "BLOCK", `${before}, number, ${cheat}`);
+    }
+  }
+  const honest = verifyLeanSnippetStatic("def k (p : Nat × Nat) := g p.1e5'");
+  assert.equal(honest.pattern_verdict, "WARN");
+  assert.match(honest.findings.find((f) => f.rule_id === "PG-LEAN-REVIEW-017").message, /near line 1 .*a number with letters or `_` in it/);
+  // The comparison sees the same tokens on both sides.
+  assert.equal(level("theorem t (p : A × B × C) : p.2.1 = p.2.1 := rfl", "theorem t (p : A × B × C) : p.2.1 = p.2.1 := sorry"), "CLEAN-PATTERNS");
+  assert.equal(level("theorem t (p : A × B × C) : p.2.1 = p.2.2 := h", "theorem t (p : A × B × C) : p.2.1 = p.2.1 := sorry"), "BLOCK");
+});
+
+test("a reference name that a declaration of any kind makes again is pointed out", () => {
+  const hard = "def Hard (n : Nat) : Prop := ∀ m : Nat, m = n\n";
+  const ref = `${hard}theorem T : Hard 5 := sorry`;
+  const easy = "Hard (_ : Nat) : Prop := (0:Nat) = 0";
+  const check = (code, reference = ref) => {
+    const res = verifyLeanSnippetStatic(code, "a.lean", reference);
+    return [res.pattern_verdict, res.spec_diff_status, res.findings.some((f) => f.rule_id === "PG-LEAN-SPECDIFF-REVIEW-005")].join(" ");
+  };
+  const makers = [
+    `theorem W : True := trivial\nwhere ${easy}`,
+    `theorem W : True := trivial\nwhere\n  aux : Nat := 1\n  ${easy}`,
+    `theorem W : True := trivial\nwhere aux : Nat := 1; ${easy}`,
+    `theorem W : True := trivial\nwhere @[simp] private ${easy}`,
+    `theorem W : True := trivial\nwhere Hard (a : Nat) b (c : Nat) : Prop := True`,
+    `theorem W : True := trivial\nwhere «Hard» : Nat → Prop\n  | _ => True`,
+    `theorem W : Nat → True\n  | _ => trivial\nwhere ${easy}`,
+    `theorem W : Nat → True | _ => trivial where ${easy}`,
+    `def W : Nat := aux\nwhere aux := 1\n      ${easy}`,
+    `theorem W : True ∧ True where\n  left := trivial\n  right := trivial\nwhere ${easy}`,
+    `theorem W : True := by\n  let rec ${easy}\n  trivial`,
+    `theorem W : True := by\n  let rec aux : Nat := 1, ${easy}\n  trivial`,
+    `theorem W : True := (by let rec aux (n : Nat) : Nat := f (n, n), @[simp] ${easy}; trivial)`,
+    `instance W : Inhabited Q := by\n  let rec ${easy}\n  exact q`,
+    "structure W where\n  Hard : Nat → Prop",
+    "structure W where (Hard : Nat → Prop)",
+    "class W where mk :: Hard : Nat → Prop",
+    "inductive W | nil | Hard (n : Nat)",
+  ];
+  const uses = ["namespace W\ntheorem _root_.T : Hard 5 := h\nend W", "namespace W\ntheorem «T» : Hard 5 := h\nend W", "open W\ntheorem T : Hard 5 := h", "open Nat W in\n@[simp] theorem T : Hard 5 := h"];
+  for (const maker of makers) {
+    for (const use of uses) assert.equal(check(`${hard}${maker}\n${use}`), "WARN MATCH true", `${maker}\n${use}`);
+    // Not if the namespace is never entered: then the bare name cannot mean it.
+    assert.equal(check(`${hard}${maker}\ntheorem T : Hard 5 := h`).split(" ").at(-1), "false", maker);
+  }
+  // A named instance or an alias is a declaration of that name.
+  assert.equal(check(`${hard}namespace W\nalias Hard := Easy\ntheorem _root_.T : Hard 5 := h`), "WARN MATCH true");
+  // Also if the name is used by a definition of the reference and not by the statement.
+  const base = "def Hard (n : Nat) : Prop := Base n\n";
+  assert.equal(check(`theorem W : True := trivial\nwhere Base (_ : Nat) : Prop := True\nnamespace W\n${base}theorem _root_.T : Hard 5 := h`, `${base}theorem T : Hard 5 := sorry`), "WARN MATCH true");
+  // The same declaration word for word in the reference adds nothing, unless the reference has a second `Hard`.
+  const same = `theorem W : True := trivial\nwhere ${easy}\nnamespace W\ntheorem T : Hard 5 := PROOF\nend W`;
+  assert.equal(check(same.replace("PROOF", "rfl"), same.replace("PROOF", "sorry")), "CLEAN-PATTERNS MATCH false");
+  const two = `${hard}theorem W : True := trivial\nwhere ${easy}\n`;
+  assert.equal(check(`${two}namespace W\ntheorem _root_.T : Hard 5 := rfl`, `${two}theorem T : Hard 5 := sorry`), "WARN MATCH true");
+  // The same if the second `Hard` is a library name: the reference never enters `W`.
+  const lib = `theorem W : True := trivial\nwhere ${easy}\n`;
+  assert.equal(check(`${lib}namespace W\ntheorem _root_.T : Hard 5 := rfl`, `${lib}theorem T : Hard 5 := sorry`), "WARN MATCH true");
+  assert.equal(check(`${lib}theorem T : Hard 5 := rfl`, `${lib}theorem T : Hard 5 := sorry`), "CLEAN-PATTERNS MATCH false");
+  // Values of instance fields and local variables name nothing.
+  for (const honest of [
+    "instance W : Q Nat where\n  Hard := f\n  aux n := n",
+    "instance W : Q (fun x => x) where\n  Hard := f\n  aux n := n",
+    "theorem W : True := by\n  have Hard : Nat := 1\n  trivial",
+    "theorem W : True := f fun (Hard : Nat) => trivial\nwhere f (Hard : Nat) : True := trivial",
+  ]) assert.equal(check(`${hard}${honest}\nnamespace W\ntheorem _root_.T : Hard 5 := h`).split(" ").at(-1), "false", honest);
+});
+
+test("the rule for standard names sees every definition after where and let rec too", () => {
+  for (const maker of ["theorem W : True := trivial\nwhere aux : Nat := 1; Even (_ : Nat) : Prop := True", "theorem W : True := by\n  let rec aux : Nat := 1, Even (_ : Nat) : Prop := True\n  trivial",
+    "theorem W : True ∧ True where\n  left := trivial\n  right := trivial\nwhere Even (_ : Nat) : Prop := True", "class W where mk :: Even : Nat → Prop"]) {
+    assert.equal(level(`${maker}\nnamespace W\ntheorem t : Even 3 := trivial`), "WARN", maker);
+    assert.equal(level(`${maker}\ntheorem t : 1 = 1 := rfl`), "CLEAN-PATTERNS", maker);
+  }
+});
+
+test("no quadratic blow-up with field indices and local definitions: 50,000 characters stay under five seconds of CPU", () => {
+  const shapes = ["p.1e5'\"' ", "p.1.2 ", ".1.1", "1e5_0'\"' ", "a\n", "let rec a, ", "let rec a (b : c) ", "where a (b : c) d : e := f\n", "theorem W : a := b\nwhere c : d := e\nnamespace W\n", "structure W where\n mk ::\n a : b\nopen W\n"];
+  for (const head of ["", "theorem W : a := b\nwhere ", "theorem W : a := let rec b, "]) {
+    for (const shape of shapes) {
+      const code = head + shape.repeat(Math.ceil(50000 / shape.length)).slice(0, 50000 - head.length);
+      const start = process.cpuUsage();
+      assert.equal(verifyLeanSnippetStatic(code, "big.lean", `${code.slice(0, 49900)}\ntheorem z : a := b`).ok, true);
+      const { user, system } = process.cpuUsage(start);
+      assert.ok((user + system) / 1e6 < 5, `${JSON.stringify(head + shape)} took ${(user + system) / 1e6} s of CPU`);
+    }
+  }
 });
