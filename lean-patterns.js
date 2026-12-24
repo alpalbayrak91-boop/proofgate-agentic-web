@@ -653,10 +653,11 @@ function compareParsed(reference, candidate) {
     const key = JSON.stringify([ref.name, ref.fullName, ref.canonical, ref.endedBy, ref.endedBy === "|" ? canonicalTokens(ref.rest) : []]);
     if (!lookups.has(key)) {
       const matches = submitted.filter((c) => c.name === ref.name || c.fullName === ref.fullName);
-      lookups.set(key, { matches, wrong: matches.find((c) => !sameList(c.canonical, ref.canonical)), unsure: matches.some((c) => unsureEnd(ref, c)) });
+      const wrong = matches.find((c) => !sameList(c.canonical, ref.canonical));
+      lookups.set(key, { found: matches[0], wrong, unsure: !wrong && matches.some((c) => unsureEnd(ref, c)) });
     }
-    const { matches, wrong, unsure } = lookups.get(key);
-    if (!matches.length) {
+    const { found, wrong, unsure } = lookups.get(key);
+    if (!found) {
       add("PG-LEAN-SPECDIFF-001", "error", `Theorem \`${ref.name}\` from reference spec is missing or renamed in candidate submission.`);
       comparisons.push({ name: ref.name, status: "MISSING", expected: ref.signature, submitted: null, diff_summary: "Theorem missing or renamed" });
     } else if (wrong) {
@@ -668,7 +669,7 @@ function compareParsed(reference, candidate) {
         add("PG-LEAN-SPECDIFF-REVIEW-007", "review", `Could not tell where the statement of \`${ref.name}\` ends, so the comparison may be incomplete. Compare it by hand.`);
       }
       comparisons.push({
-        name: ref.name, status: "MATCH", expected: ref.signature, submitted: matches[0].signature,
+        name: ref.name, status: "MATCH", expected: ref.signature, submitted: found.signature,
         diff_summary: "Statement text matches token for token",
       });
     }

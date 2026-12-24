@@ -1176,3 +1176,24 @@ test("many copies of one theorem, compared with themselves: under three seconds 
     assert.ok((user + system) / 1e6 < 3, `${JSON.stringify(shape)} took ${(user + system) / 1e6} s of CPU`);
   }
 });
+
+test("many copies of one theorem, compared with a reference that differs on every line: under three seconds of CPU", () => {
+  // Keeping every match for every different reference theorem made this shape slow and used three times the memory.
+  const limit = 50000;
+  const build = (line) => {
+    let text = "";
+    for (let i = 0; ; i += 1) {
+      const next = line(i.toString(36));
+      if (text.length + next.length > limit) return text;
+      text += next;
+    }
+  };
+  const code = "lemma T:=\n".repeat(limit / 10);
+  for (const [label, reference] of [["bar", build((n) => `lemma T|${n}\n`)], ["colon", build((n) => `lemma T:${n}\n`)]]) {
+    const start = process.cpuUsage();
+    const res = verifyLeanSnippetStatic(code, "big.lean", reference);
+    const { user, system } = process.cpuUsage(start);
+    assert.notEqual(res.spec_diff_status, "MATCH", label);
+    assert.ok((user + system) / 1e6 < 3, `${label} took ${(user + system) / 1e6} s of CPU`);
+  }
+});
