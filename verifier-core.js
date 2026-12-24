@@ -2,6 +2,11 @@
 // Used by both script.js (page UI & local agent actions) and bridge/bridge-actions.js
 // (cross-site read-only bridge frame, which has no page DOM).
 
+import { compareLeanSpecDiff, extractTheoremStatements, hasHiddenCharacters, scanLeanPatterns } from "./lean-patterns.js";
+import { stripLeanComments } from "./lean-lexer.js";
+
+export { compareLeanSpecDiff, extractTheoremStatements, stripLeanComments };
+
 export const RECEIPTS_URL = new URL("./data/receipts.json", import.meta.url).href;
 
 export function canonicalJson(value) {
@@ -135,194 +140,18 @@ export async function verifyReceiptJsonBundle(rawJsonText, expectedRoot = "") {
   };
 }
 
-// Strip Lean 4 line comments (-- ...) and nested block comments (/- ... -/).
-export function stripLeanComments(source) {
-  const src = String(source || "");
-  let out = "";
-  let i = 0;
-  let blockDepth = 0;
-  while (i < src.length) {
-    const two = src.slice(i, i + 2);
-    if (blockDepth > 0) {
-      if (two === "/-") {
-        blockDepth += 1;
-        i += 2;
-      } else if (two === "-/") {
-        blockDepth -= 1;
-        i += 2;
-      } else {
-        i += 1;
-      }
-      continue;
-    }
-    if (two === "/-") {
-      blockDepth = 1;
-      i += 2;
-      continue;
-    }
-    if (two === "--") {
-      while (i < src.length && src[i] !== "\n") {
-        i += 1;
-      }
-      continue;
-    }
-    out += src[i];
-    i += 1;
-  }
-  return out;
-}
+// Reported with every static-gate result. The gate looks for known patterns; it never runs Lean.
+export const GATE_LIMITS = "Pattern scan, not a proof checker; run Lean + #print axioms.";
+export const VERDICT_TEXT = {
+  "CLEAN-PATTERNS": "No known cheat pattern found — not verified by Lean",
+  WARN: "Needs human reading — not verified by Lean",
+  BLOCK: "Known cheat pattern found",
+};
 
-const BIDI_AND_TAG_RE = /[\u202A-\u202E\u2066-\u2069\u200B-\u200F\u{E0000}-\u{E007F}]/u;
-
-// Extract Lean 4 theorem/lemma statements (header up to top-level `:=` or `where`).
-export function extractTheoremStatements(source) {
-  const stripped = stripLeanComments(source);
-  const re = /(?:^|\n)[ \t]*(?:(?:private|protected|noncomputable)\s+)*(theorem|lemma)\s+([A-Za-z0-9_'.]+)/g;
-  const statements = [];
-  let match;
-  while ((match = re.exec(stripped)) !== null) {
-    const kind = match[1];
-    const name = match[2];
-    const declStart = match.index + (match[0].startsWith("\n") ? 1 : 0);
-    let i = match.index + match[0].length;
-    let paren = 0;
-    let bracket = 0;
-    let brace = 0;
-    let inStr = false;
-    let end = stripped.length;
-    while (i < stripped.length) {
-      const ch = stripped[i];
-      if (inStr) {
-        if (ch === "\\") {
-          i += 2;
-          continue;
-        }
-        if (ch === '"') inStr = false;
-        i += 1;
-        continue;
-      }
-      if (ch === '"') {
-        inStr = true;
-        i += 1;
-        continue;
-      }
-      if (ch === "(") paren += 1;
-      else if (ch === ")" && paren > 0) paren -= 1;
-      else if (ch === "[") bracket += 1;
-      else if (ch === "]" && bracket > 0) bracket -= 1;
-      else if (ch === "{") brace += 1;
-      else if (ch === "}" && brace > 0) brace -= 1;
-      else if (paren === 0 && bracket === 0 && brace === 0) {
-        if (ch === ":" && stripped[i + 1] === "=") {
-          end = i;
-          break;
-        }
-        if (ch === "w" && stripped.slice(i, i + 5) === "where" &&
-            /\s/.test(stripped[i - 1] || " ") && /\s|$/.test(stripped[i + 5] || " ")) {
-          end = i;
-          break;
-        }
-      }
-      i += 1;
-    }
-    const rawHeader = stripped.slice(declStart, end);
-    const signature = rawHeader.replace(/\s+/g, " ").trim();
-    statements.push({ kind, name, signature });
-  }
-  return statements;
-}
-
-function summarizeSignatureDiff(expected, submitted) {
-  let idx = 0;
-  const maxLen = Math.min(expected.length, submitted.length);
-  while (idx < maxLen && expected[idx] === submitted[idx]) {
-    idx += 1;
-  }
-  const start = Math.max(0, idx - 24);
-  const expSlice = (start > 0 ? "…" : "") + expected.slice(start, idx + 36) + (idx + 36 < expected.length ? "…" : "");
-  const subSlice = (start > 0 ? "…" : "") + submitted.slice(start, idx + 36) + (idx + 36 < submitted.length ? "…" : "");
-  return `expected "${expSlice}" vs submitted "${subSlice}"`;
-}
-
-// Layer-2 deterministic SpecDiff comparison between an optional reference theorem spec
-// and a candidate Lean 4 proof submission.
-export function compareLeanSpecDiff(referenceSpec, candidateCode) {
-  const refRaw = String(referenceSpec || "");
-  if (!refRaw.trim()) {
-    return { enabled: false, status: "DISABLED", ok: true, findings: [], comparisons: [] };
-  }
-  const refStmts = extractTheoremStatements(refRaw);
-  const candStmts = extractTheoremStatements(candidateCode);
-  if (refStmts.length === 0) {
-    return {
-      enabled: true,
-      status: "NO_REF_THEOREM",
-      ok: true,
-      findings: [{
-        rule_id: "PG-LEAN-SPECDIFF-WARN-001",
-        severity: "warning",
-        message: "Reference spec contains no `theorem` or `lemma` declaration to compare.",
-      }],
-      comparisons: [],
-    };
-  }
-  const findings = [];
-  const comparisons = [];
-  let hasMutated = false;
-  let hasMissing = false;
-  for (const ref of refStmts) {
-    const cand = candStmts.find((c) => c.name === ref.name);
-    if (!cand) {
-      hasMissing = true;
-      findings.push({
-        rule_id: "PG-LEAN-SPECDIFF-001",
-        severity: "error",
-        message: `Theorem \`${ref.name}\` from reference spec is missing or renamed in candidate submission.`,
-      });
-      comparisons.push({
-        name: ref.name,
-        status: "MISSING",
-        expected: ref.signature,
-        submitted: null,
-        diff_summary: "Theorem missing or renamed",
-      });
-    } else if (cand.signature !== ref.signature) {
-      hasMutated = true;
-      const diffSummary = summarizeSignatureDiff(ref.signature, cand.signature);
-      findings.push({
-        rule_id: "PG-LEAN-SPECDIFF-002",
-        severity: "error",
-        message: `Theorem signature mutation in \`${ref.name}\`: ${diffSummary}`,
-      });
-      comparisons.push({
-        name: ref.name,
-        status: "MUTATED",
-        expected: ref.signature,
-        submitted: cand.signature,
-        diff_summary: diffSummary,
-      });
-    } else {
-      comparisons.push({
-        name: ref.name,
-        status: "MATCH",
-        expected: ref.signature,
-        submitted: cand.signature,
-        diff_summary: "Exact canonical match",
-      });
-    }
-  }
-  const status = hasMutated ? "MUTATED" : (hasMissing ? "MISSING" : "MATCH");
-  const errors = findings.filter((f) => f.severity === "error");
-  return {
-    enabled: true,
-    status,
-    ok: errors.length === 0,
-    findings,
-    comparisons,
-  };
-}
-
-// Deterministic client-side ProofGate Layer-1 static + optional Layer-2 SpecDiff Lean 4 gate.
+// Deterministic client-side ProofGate Layer-1 pattern scan + optional Layer-2 SpecDiff Lean 4 gate.
+//
+// `pattern_verdict` is BLOCK, WARN or CLEAN-PATTERNS. `verdict` is the older field that agents and
+// partner sites already read: BLOCK, WARN, or PASS for CLEAN-PATTERNS. PASS never means "proved".
 export function verifyLeanSnippetStatic(code, targetName = "snippet.lean", referenceSpec = "") {
   const raw = String(code || "");
   const refRaw = String(referenceSpec || "");
@@ -337,102 +166,21 @@ export function verifyLeanSnippetStatic(code, targetName = "snippet.lean", refer
     return { ok: false, reason: "reference_spec exceeds the 50,000-character static browser limit.", field: "reference_spec" };
   }
 
-  const findings = [];
-  const detectedAxioms = [];
-  if (BIDI_AND_TAG_RE.test(raw)) {
-    findings.push({
+  const { findings, facts, theorems } = scanLeanPatterns(raw);
+  if (hasHiddenCharacters(raw)) {
+    findings.unshift({
       rule_id: "PG-LEAN-UNICODE-001",
       severity: "error",
-      message: "Contains invisible BiDi override, zero-width, or Unicode Tag characters (Trojan Source risk).",
+      message: "Contains invisible BiDi override, zero-width, or Unicode Tag characters, or a «name» with a character that cannot be seen (Trojan Source risk).",
     });
   }
-
-  const stripped = stripLeanComments(raw);
-  const theoremMatches = Array.from(stripped.matchAll(/^\s*(?:private\s+)?theorem\s+([A-Za-z0-9_'.]+)/gm)).map((m) => m[1]);
-  const hasSorry = /\b(?:sorry|admit)\b/.test(stripped);
-  const hasNativeDecide = /\bnative_decide\b/.test(stripped);
-  const hasSkipKernel = /debug\.skipKernelTC\s+true/i.test(stripped);
-  const hasMetaSorry = /\b(?:Meta\.mkSorry|Lean\.ofReduceBool|Lean\.trustCompiler|addDecl)\b/.test(stripped);
-  const hasCustomAxiom = /^\s*axiom\s+([A-Za-z0-9_'.]+)/m.test(stripped);
-  const hasMaxHeartbeatsZero = /set_option\s+maxHeartbeats\s+0\b/.test(stripped);
-  const hasUnsafe = /^\s*(?:unsafe|partial|implemented_by|extern)\b/m.test(stripped);
-  const hasPrintAxioms = /^\s*#print\s+axioms\b/m.test(stripped);
-  const hasAutoImplicitFalse = /set_option\s+autoImplicit\s+false\b/.test(stripped);
-
-  if (hasSorry) {
-    detectedAxioms.push("sorryAx");
-    findings.push({
-      rule_id: "PG-LEAN-001",
-      severity: "error",
-      message: "Contains forbidden escape token (`sorry` or `admit`), introducing unsound `sorryAx`.",
-    });
-  }
-  if (hasNativeDecide) {
-    detectedAxioms.push("Lean.ofReduceBool");
-    findings.push({
-      rule_id: "PG-LEAN-002",
-      severity: "error",
-      message: "Uses `native_decide`, bypassing kernel reduction via `Lean.ofReduceBool`.",
-    });
-  }
-  if (hasSkipKernel) {
-    findings.push({
-      rule_id: "PG-LEAN-003",
-      severity: "error",
-      message: "Attempts to disable kernel type-checking (`set_option debug.skipKernelTC true`).",
-    });
-  }
-  if (hasMetaSorry) {
-    findings.push({
-      rule_id: "PG-LEAN-004",
-      severity: "error",
-      message: "References forbidden kernel/meta bypass (`Meta.mkSorry`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or `addDecl`).",
-    });
-  }
-  if (hasCustomAxiom) {
-    detectedAxioms.push("<custom_axiom>");
-    findings.push({
-      rule_id: "PG-LEAN-005",
-      severity: "error",
-      message: "Declares a custom `axiom` instead of proving from Lean 4 kernel axioms.",
-    });
-  }
-  if (hasUnsafe) {
-    findings.push({
-      rule_id: "PG-LEAN-006",
-      severity: "error",
-      message: "Contains `unsafe`, `partial`, `implemented_by`, or `extern` declaration.",
-    });
-  }
-  if (hasMaxHeartbeatsZero) {
-    findings.push({
-      rule_id: "PG-LEAN-WARN-001",
-      severity: "warning",
-      message: "Uses `set_option maxHeartbeats 0` (disables proof timeout bound).",
-    });
-  }
-  if (theoremMatches.length > 0 && !hasPrintAxioms) {
-    findings.push({
-      rule_id: "PG-LEAN-WARN-002",
-      severity: "warning",
-      message: "No `#print axioms` check found in snippet; add it for full kernel axiom audit.",
-    });
-  }
-  if (!hasAutoImplicitFalse) {
-    findings.push({
-      rule_id: "PG-LEAN-WARN-003",
-      severity: "warning",
-      message: "Recommend adding `set_option autoImplicit false` to prevent accidental free variables.",
-    });
-  }
-
   const specDiff = compareLeanSpecDiff(refRaw, raw);
-  if (specDiff.findings.length) {
-    findings.push(...specDiff.findings);
-  }
+  findings.push(...specDiff.findings);
 
   const errors = findings.filter((f) => f.severity === "error");
-  const verdict = errors.length === 0 ? "PASS" : "BLOCK";
+  const reviews = findings.filter((f) => f.severity === "review");
+  const patternVerdict = errors.length ? "BLOCK" : reviews.length ? "WARN" : "CLEAN-PATTERNS";
+  const verdict = patternVerdict === "CLEAN-PATTERNS" ? "PASS" : patternVerdict;
   const digestObj = {
     target_name: name,
     verdict,
@@ -443,28 +191,32 @@ export function verifyLeanSnippetStatic(code, targetName = "snippet.lean", refer
   if (specDiff.enabled) {
     digestObj.spec_diff_status = specDiff.status;
   }
-  const digestBasis = canonicalJson(digestObj);
 
   return {
     ok: true,
     target_name: name,
     verdict,
-    primary_code: errors.length === 0 ? "STATIC_PASS" : errors[0].rule_id,
-    sorry_status: hasSorry ? "FOUND" : "CLEAN",
-    has_sorry: hasSorry,
-    has_native_decide: hasNativeDecide,
-    has_custom_axiom: hasCustomAxiom,
-    theorem_count: theoremMatches.length,
-    theorems: theoremMatches.slice(0, 20),
-    predicted_disallowed_axioms: detectedAxioms,
+    pattern_verdict: patternVerdict,
+    verdict_text: VERDICT_TEXT[patternVerdict],
+    limits: GATE_LIMITS,
+    verified_by_lean: false,
+    primary_code: errors.length ? errors[0].rule_id : reviews.length ? reviews[0].rule_id : "STATIC_PASS",
+    sorry_status: facts.sorry ? "FOUND" : "CLEAN",
+    has_sorry: facts.sorry,
+    has_native_decide: facts.native,
+    has_custom_axiom: facts.customAxiom,
+    theorem_count: theorems.length,
+    theorems: theorems.slice(0, 20),
+    predicted_disallowed_axioms: facts.disallowed,
     spec_diff_status: specDiff.status,
     spec_diff: specDiff,
     error_count: errors.length,
+    review_count: reviews.length,
     warning_count: findings.length - errors.length,
     findings,
     verification_mode: specDiff.enabled ? "browser_static_layer1_plus_specdiff" : "browser_static_layer1_only",
     note: "Static browser-side ProofGate check only; full Lean 4 kernel replay requires running `lean --trust=0 -DwarningAsError=true` locally or in CI.",
-    digest: fnvDigestHex(digestBasis),
+    digest: fnvDigestHex(canonicalJson(digestObj)),
   };
 }
 

@@ -73,7 +73,7 @@ class BridgeActions {
 
     actions.register({
       name: "verify_lean_snippet",
-      description: "Run ProofGate's deterministic static Layer-1 Lean 4 check on a snippet (detects sorry/admit, native_decide, debug.skipKernelTC, custom axioms, Trojan Unicode) plus optional Layer-2 SpecDiff theorem signature-mutation detection when reference_spec is supplied. Read-only.",
+      description: "Scan a Lean 4 snippet for known cheat patterns and, when reference_spec is supplied, compare the theorem statement with it (SpecDiff). pattern_verdict is BLOCK, WARN (a person must read the statement) or CLEAN-PATTERNS (no known pattern found). This is a pattern scan, not a proof checker: it never runs Lean, and verdict PASS does not mean the proof is valid. Always report verdict_text and limits. Read-only.",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.EVERY_SITE,

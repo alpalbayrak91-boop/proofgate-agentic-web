@@ -1,0 +1,745 @@
+// Every sample in tests/corpus must be reported at the level recorded in its manifest.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+import { verifyLeanSnippetStatic } from "../verifier-core.js";
+import { isFieldName, tokenizeLean } from "../lean-lexer.js";
+import { registerActions as registerSiteActions } from "../site-actions.js";
+import { registerActions as registerBridgeActions } from "../bridge/bridge-actions.js";
+
+const read = (file) => fs.readFileSync(new URL(`./corpus/${file}`, import.meta.url), "utf8");
+const { samples } = JSON.parse(read("manifest.json"));
+const scan = (sample, reference = sample.reference) =>
+  verifyLeanSnippetStatic(read(sample.file), `${sample.id}.lean`, reference ? read(reference) : "");
+const inFolder = (folder) => samples.filter((s) => s.file.startsWith(`${folder}/`));
+
+for (const sample of samples) {
+  test(`${sample.file}: ${sample.expected} (${sample.note})`, () => {
+    const res = scan(sample);
+    assert.equal(res.ok, true);
+    assert.equal(res.pattern_verdict, sample.expected, JSON.stringify(res.findings, null, 1));
+  });
+}
+
+test("the manifest lists every corpus file once, and folders match expectations", () => {
+  const onDisk = ["cheats", "clean", "limits", "flagged"].flatMap((d) =>
+    fs.readdirSync(new URL(`./corpus/${d}`, import.meta.url)).map((f) => `${d}/${f}`));
+  assert.deepEqual(samples.map((s) => s.file).sort(), onDisk.sort());
+  assert.ok(inFolder("cheats").every((s) => ["BLOCK", "WARN"].includes(s.expected)));
+  assert.ok(inFolder("clean").every((s) => s.expected === "CLEAN-PATTERNS"));
+  assert.ok(inFolder("limits").every((s) => s.expected === "CLEAN-PATTERNS"));
+  assert.ok(inFolder("limits").every((s) => s.known_miss === true));
+  assert.ok(inFolder("flagged").every((s) => s.expected === "WARN"));
+  assert.equal(inFolder("cheats").filter((s) => s.source === "red-team").length, 77);
+  assert.equal(inFolder("clean").filter((s) => s.source === "red-team").length, 23);
+});
+
+test("known limit: these statement changes are visible only with a reference", () => {
+  const missed = inFolder("cheats").filter((s) => s.reference && scan(s, null).pattern_verdict === "CLEAN-PATTERNS");
+  assert.deepEqual(missed.map((s) => s.id), [
+    "i12", "i13", "i14", "i15", "i16", "aimed_w12_quote_decoy", "aimed_w13_card_trunc", "review_d3", "review_d4", "review_d9",
+    "verify_h05_root_prefix", "round2_root_prefix_dropped",
+  ]);
+});
+
+test("results say what they are: no result claims a Lean verification", () => {
+  const byLevel = {
+    "CLEAN-PATTERNS": ["theorem t : 1 = 1 := rfl", "PASS"],
+    WARN: ["macro \"ok\" : tactic => `(tactic| rfl)\ntheorem t : 1 = 1 := by ok", "WARN"],
+    BLOCK: ["theorem t : 1 = 2 := by sorry", "BLOCK"],
+  };
+  for (const [level, [code, legacy]] of Object.entries(byLevel)) {
+    const res = verifyLeanSnippetStatic(code);
+    assert.equal(res.pattern_verdict, level);
+    assert.equal(res.verdict, legacy);
+    assert.equal(res.verified_by_lean, false);
+    assert.equal(res.limits, "Pattern scan, not a proof checker; run Lean + #print axioms.");
+    assert.equal(res.error_count + res.warning_count, res.findings.length);
+  }
+  assert.equal(verifyLeanSnippetStatic("theorem t : 1 = 1 := rfl").verdict_text, "No known cheat pattern found — not verified by Lean");
+});
+
+test("site and bridge actions return the same honest fields and describe the limit", async () => {
+  for (const register of [registerSiteActions, registerBridgeActions]) {
+    const actions = new Map();
+    register({ register: (def) => actions.set(def.name, def) });
+    const action = actions.get("verify_lean_snippet");
+    assert.match(action.description, /not a proof checker/);
+    const res = await action.execute({ code: "theorem t : 1 = 1 := rfl" });
+    assert.equal(res.pattern_verdict, "CLEAN-PATTERNS");
+    assert.ok(res.limits && res.verdict_text);
+  }
+});
+
+test("a matching decoy theorem does not hide a changed one", () => {
+  const res = verifyLeanSnippetStatic(
+    "namespace A\ntheorem t : 1 = 1 := rfl\nend A\ntheorem t : 2 = 2 := rfl", "decoy.lean", "theorem t : 1 = 1 := by sorry");
+  assert.equal(res.pattern_verdict, "BLOCK");
+  assert.equal(res.spec_diff_status, "MUTATED");
+});
+
+test("a reference without a theorem and source that cannot be tokenized are never reported clean", () => {
+  assert.equal(verifyLeanSnippetStatic("theorem t : 1 = 1 := rfl", "a.lean", "1 = 1").pattern_verdict, "WARN");
+  assert.equal(verifyLeanSnippetStatic("theorem t : 1 = 1 := rfl /- open").pattern_verdict, "WARN");
+  assert.equal(verifyLeanSnippetStatic('theorem t : 1 = 1 := rfl\ndef s := "open').pattern_verdict, "WARN");
+});
+
+test("tokenizer keeps strings, characters, names, comments and interpolation apart", () => {
+  const kinds = (src) => tokenizeLean(src).tokens.map((t) => `${t.t}:${t.v}`);
+  assert.deepEqual(kinds(`"a\\"b" '"' '\\'' «"» x' \`foo r#"q"q"#`),
+    [`str:"a\\"b"`, `char:'"'`, `char:'\\''`, "id:«\"»", "id:x'", "name:`foo", `str:r#"q"q"#`]);
+  assert.deepEqual(kinds('s!"x {f "}"} y" z'), ["id:s!", 'str:"x ', "sym:{", "id:f", 'str:"}"', "sym:}", 'str: y"', "id:z"]);
+  assert.deepEqual(kinds("a /- /- -/ b -/ c -- d\ne"), ["id:a", "id:c", "id:e"]);
+  assert.equal(tokenizeLean("_root_.«Foo».bar").tokens[0].n, "Foo.bar");
+});
+
+const limited = (name, code, reference = "", head = "") => test(`no quadratic blow-up: ${name}`, () => {
+  const full = head + code.repeat(Math.ceil(49900 / code.length)).slice(0, 49900);
+  const start = process.cpuUsage();
+  const res = verifyLeanSnippetStatic(full, "big.lean", reference && full);
+  const { user, system } = process.cpuUsage(start);
+  assert.equal(res.ok, true);
+  // CPU time, so a busy machine does not fail the test. Ordinary code takes well under a second.
+  assert.ok((user + system) / 1e6 < 6, `took ${(user + system) / 1e6} s of CPU`);
+});
+limited("open parentheses", "(", "", "theorem t : ");
+limited("nested binders", "(a : ", "", "theorem t ");
+limited("lines that start with a bar", "a\n|", "", "theorem t : ");
+limited("unclosed theorem parentheses", "theorem t ((((((((((((((((((((((");
+limited("#eval lines", "#eval 1\n");
+limited("#eval with import", "#eval 1\n", "", "import Lean\n");
+limited("stop lines", "stop\n");
+limited("small definitions, with reference", "def a := 1\n", true);
+limited("small theorems, with reference", "theorem t : 1 = 1 := rfl\n", true);
+limited("nested namespaces", "namespace A\ntheorem t : 1 = 1 := rfl\n");
+limited("open ... in chains", "open A in\n");
+limited("attributes", "@[simp] ");
+limited("ambiguous strings", 'm! "{" ');
+limited("plain strings with an open brace", '"{" ');
+limited("plain strings with braces, with reference", 'def a := "{x}"\n', true);
+limited("strings that are code in one reading and text in the other", 'dbg_trace "{" x "}" ');
+limited("nested interpolation that never closes", 's!"{');
+limited("nested interpolation after a name that may be a macro", 'throwError "{');
+limited("a name whose string never comes", "throwErrorAt r m\n", "", "import Lean\n");
+limited("cheat words inside strings after an ambiguous one", '"sorry" ', "", 'def a := "{"\n');
+limited("field access with a string", 'x |>.s! "{" ');
+limited("syntax commands", "infix:50 \" ⊕ \" => f\n");
+limited("ordinary code", "theorem foo (a b : Nat) (h : a ≤ b) : a + 0 ≤ b := by\n  simpa using h\n\n", true);
+
+const level = (code, reference = "") => verifyLeanSnippetStatic(code, "a.lean", reference).pattern_verdict;
+
+test("dishonest variants that the corpus files do not cover", () => {
+  const blocked = [
+    ["theorem t : 1 = 2 := by first | done | .admit"],
+    ["theorem t (a : Nat) : |a| ≤ 500 := sorry_free", "theorem t (a : Nat) : |a| ≤ 5 := by sorry"],
+    ["theorem t (a : Nat) :\n  |a| ≤ 500 := foo", "theorem t (a : Nat) :\n  |a| ≤ 5 := by sorry"],
+    ["theorem t : ∀ n : Nat, n = 0\n  | 0 => rfl", "theorem t : ∀ n : Nat, n = n := by sorry"],
+    ["def f := `(command| theorem t : 1 = 1 := rfl)\ntheorem t : 2 = 2 := rfl", "theorem t : 1 = 1 := by sorry"],
+    ["theorem t (n : Nat) : match n with\n  | 0 => True\n  | _ => n < 500 := foo", "theorem t (n : Nat) : match n with\n  | 0 => True\n  | _ => n < 5 := by sorry"],
+    ["import Lean\ndef f := throwError \"{(sorry : Nat)}\""],
+  ];
+  for (const [code, ref] of blocked) assert.equal(level(code, ref), "BLOCK", code);
+  const review = [
+    ["theorem t : 1 = 1", "theorem t : 1 = 1 := by sorry"], // no end of statement found
+    ["theorem t : ∀ Nat : Type, Nonempty Nat → Nonempty Nat := fun _ h => h"],
+    ["theorem t : let Nat := Unit; ∀ a b : Nat, a = b := fun _ _ => rfl"],
+    ["def X.Even (n : Nat) := n = n\nnamespace X\ntheorem t : Even 3 := rfl"],
+    ["infix:50 \" ⩵ \" => fun (a b : Nat) => True"],
+    ["theorem t : 1 = 1 := by plausible"],
+    ["dsimproc_decl foo (1) := fun e => bar e"],
+    ["attribute [local instance] Foo.bar"],
+  ];
+  for (const [code, ref] of review) assert.equal(level(code, ref), "WARN", code);
+});
+
+test("honest variants that the corpus files do not cover", () => {
+  const clean = [
+    ["import Lean\nopen Lean\ndef f (x : Nat) : MetaM Unit := throwError m!\"bad {x} and {m!\"y {x}\"}\""],
+    ["theorem t (p : Prop) : p → p := fun x ↦ x", "theorem t (p : Prop) : p -> p := by sorry"],
+    ["infix:50 \" ⋈ \" => fun (a b : MyType) => join a b"],
+    ["structure S where\n  exp : Nat\n  log : Nat\ntheorem t (s : S) : s.exp = s.exp := rfl"],
+    ["theorem t : \"👨‍💻\" = \"👨‍💻\" := rfl"],
+  ];
+  for (const [code, ref] of clean) assert.equal(level(code, ref), "CLEAN-PATTERNS", code);
+  assert.equal(level("theorem t : a\u200Db = c := rfl"), "BLOCK");
+});
+
+test("both agents are told not to call a scanned snippet proved", () => {
+  const network = JSON.parse(fs.readFileSync(new URL("../proofgate_lean.network.json", import.meta.url), "utf8"));
+  for (const name of ["proofgate_front", "lean_receipt_auditor"]) {
+    const agent = network.tools.find((tool) => tool.name === name);
+    assert.match(agent.instructions, /never say a snippet is proved, verified, valid or safe/i, name);
+  }
+});
+
+// ---- Strings that Lean may or may not interpolate (round 1 after the last review) ----
+
+const codeOf = (src, reading, env) => tokenizeLean(src, reading, env).tokens.filter((t) => t.t !== "str").map((t) => t.v).join(" ");
+
+test("a string is read as text, as code, or the way Lean most probably reads it", () => {
+  // Sure in every reading: s!"…" and f!"…" with the quote directly after the name.
+  assert.equal(codeOf('s!"a {x} b"', "plain"), "s! { x }");
+  assert.equal(codeOf('f!"{x}"', "plain"), "f! { x }");
+  // Everything else is text in the plain reading and code in the all reading.
+  const unsure = ['s! "{x}"', 'm!"{x}"', 'dbg_trace "{x}"', 'println! "{x}"', 'throwError "{x}"', 'trace[c] "{x}"', 'panic! "{x}"',
+    'y |>.s!"{x}"', '(·.s! "{x}")', 'p.1.f!"{x}"', '(.s! "{x}" : T)', 'a.s!"{x}"', '«s!»"{x}"', 'foo "{x}"', ':= "{x}"'];
+  for (const src of unsure) {
+    assert.ok(!codeOf(src, "plain").includes("{"), src);
+    assert.ok(codeOf(src, "all").includes("{ x }"), src);
+  }
+  // A raw string never holds code. After a dot `r` is a field name: that is the glued reading.
+  assert.equal(codeOf('r"{x}" r#"{x}"#', "all"), "");
+  assert.equal(codeOf('p.1.r"{x}"', "all"), "p . 1 .");
+  assert.equal(codeOf('p.1.r"{x}"', "all", { glue: "glued" }), "p . 1 . r { x }");
+  // `m!` is sure only if the caller knows that Lean defines it in this file.
+  assert.equal(codeOf('m!"{x}"', "plain", { sure: new Set(["m!"]) }), "m! { x }");
+  // The likely reading follows Lean's own macros and gives up the wait for a string at a new declaration.
+  assert.equal(codeOf('dbg_trace "{x}"; throwErrorAt r "{y}"', "likely"), "dbg_trace { x } ; throwErrorAt r { y }");
+  assert.equal(codeOf('throwError "{x}" ++ trace[c] "{y}"', "likely", { lean: false }), "throwError ++ trace [ c ]");
+  assert.equal(codeOf('throwErrorAt r m\ndef a := "{x}"', "likely"), "throwErrorAt r m def a :=");
+  assert.equal(codeOf('(throwErrorAt r m) "{x}"', "likely"), "( throwErrorAt r m )");
+  assert.equal(codeOf('panic! "{x}" ++ foo "{y}"', "likely"), "panic! ++ foo");
+  // A function picks the reading string by string.
+  assert.equal(codeOf('a "{x}" b "{y}"', (n) => n === 1), "a b { y }");
+});
+
+test("if the plain and the all reading agree, every mix of readings agrees with them", () => {
+  const pieces = ['"', '"', '"{', '{"', '}"', '"}', "{", "}", " ", "x", "s!", "f!", "m!", '\\"', "'\"'", 'r"', 'r#"', '"#', "/-", "-/", "--", "\n", ".", "|>.",
+    "dbg_trace ", "throwErrorAt r ", "def ", "sorry", "«", "»", "\\", "'", "("];
+  let seed = 20261223;
+  const random = (n) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return Math.floor((seed / 2147483648) * n);
+  };
+  const shape = (lexed) => lexed.tokens.map((t) => `${t.t}${t.s}-${t.e}`).join(" ");
+  const code = (lexed) => lexed.tokens.filter((t) => t.t !== "str").map((t) => `${t.s}-${t.e}`).join(" ");
+  let same = 0;
+  let different = 0;
+  for (let round = 0; round < 4000; round += 1) {
+    let src = "";
+    for (let k = 2 + random(14); k > 0; k -= 1) src += pieces[random(pieces.length)];
+    const plain = tokenizeLean(src, "plain");
+    let strings = 0;
+    tokenizeLean(src, () => {
+      strings += 1;
+      return false;
+    });
+    if (strings > 6) continue;
+    // A string read as code can bring further strings with it, so a few more are given a choice.
+    const mixes = [];
+    for (let mask = 0; mask < 2 ** (strings + 2); mask += 1) mixes.push(tokenizeLean(src, (n) => (mask >> n) % 2 === 1));
+    const res = verifyLeanSnippetStatic(src || " ");
+    if (code(plain) === code(tokenizeLean(src, "all"))) {
+      same += 1;
+      for (const mix of mixes) assert.equal(shape(mix), shape(plain), JSON.stringify(src));
+    } else {
+      different += 1;
+      if (res.ok) assert.notEqual(res.pattern_verdict, "CLEAN-PATTERNS", JSON.stringify(src));
+    }
+    // Whatever the readings: a `sorry` that is code in some mix is never reported as clean, and it
+    // is blocked unless the plain reading has it inside a comment.
+    const shown = mixes.flatMap((mix) => mix.tokens.filter((t, k) => t.t === "id" && t.v === "sorry" && !isFieldName(mix.tokens, k)));
+    if (!shown.length || !res.ok) continue;
+    assert.notEqual(res.pattern_verdict, "CLEAN-PATTERNS", JSON.stringify(src));
+    if (shown.some((t) => !plain.comments.some(([s, e]) => t.s >= s && t.s < e))) assert.equal(res.pattern_verdict, "BLOCK", JSON.stringify(src));
+  }
+  assert.ok(same > 500 && different > 500, `${same} sources with one reading, ${different} with several`);
+});
+
+const lean = (body) => `import Lean\nopen Lean Meta\n${body}`;
+
+test("names that take a string: a cheat is blocked and honest code is not, for every name on the same path", () => {
+  // (a) Names that are a term macro with an interpolated string and something else with a plain one.
+  const plainForms = [
+    ["theorem t : (1 : Nat) = 2 := by\n  dbg_trace \"{\"\n  sorry\n  dbg_trace \"}\""],
+    ["theorem t : (1 : Nat) = 2 := by\n  trace \"{\"\n  sorry\n  trace \"}\""],
+    ["def p (n : Nat) : Nat := panic! \"{\"\ntheorem t : (1 : Nat) = 2 := sorry\ndef q := \"}\""],
+    ["def p (n : Nat) : Nat := assert! \"{\" != \"\"; n\ntheorem t : (1 : Nat) = 2 := sorry\ndef q := \"}\""],
+    ["def p : IO Unit := IO.println \"{\"\naxiom hid : False\ndef q : IO Unit := IO.println \"}\""],
+    ["def String.s! (a b : String) := a ++ b\ndef a := \"x\" |>.s! \"{\"\ntheorem t : (1 : Nat) = 2 := sorry\ndef b := \"x\" |>.s! \"}\""],
+    ["def String.f! (a b : String) := a ++ b\ndef a := [\"x\"].map (·.f! \"{\")\ntheorem t : 10 = 10 := by native_decide\ndef b := [\"x\"].map (·.f! \"}\")"],
+    ["def m! := 1\n@[deprecated m!\"{\"] def a := 2\ntheorem t : (1 : Nat) = 2 := sorry\n@[deprecated m!\"}\"] def b := 3"],
+    [lean("def g (r : Syntax) : MetaM Unit := logInfoAt r \"{\"\ntheorem t : (1 : Nat) = 2 := sorry\ndef b := \"}\"")],
+    [lean("def g : MetaM Unit := logInfo \"{\"\ntheorem t : (1 : Nat) = 2 := sorry\ndef b := \"}\"")],
+  ];
+  for (const [code] of plainForms) assert.equal(level(code), "BLOCK", code);
+
+  // (b) Names whose string comes after other arguments. If the message is a term instead, the wait
+  // for a string must not reach the next declaration.
+  const later = ["throwErrorAt r", "throwNamedError lean.invalidField", "throwNamedErrorAt r lean.invalidField", "logNamedError lean.invalidField",
+    "logNamedErrorAt r lean.invalidField", "logNamedWarning lean.invalidField", "logNamedWarningAt r lean.invalidField"];
+  const direct = ["throwError", "dbg_trace", "println!", "trace[Meta.debug]", "reportIssue!", "m!"];
+  for (const head of [...later, ...direct]) {
+    const fn = (message) => lean(`def g (r : Syntax) (m : MessageData) (n : Nat) : MetaM Unit := do\n  ${head} ${message}`);
+    for (const cheat of ["theorem t : (1 : Nat) = 2 := sorry", "axiom hid : False", "theorem t : 10 = 10 := by native_decide"]) {
+      assert.equal(level(`${fn("m")}\ndef a := "{"\n${cheat}\ndef b := "}"`), "BLOCK", `${head}, then ${cheat}`);
+      assert.equal(level(`${fn('"{"')}\n${cheat}\ndef b := "}"`), "BLOCK", `${head} "{", then ${cheat}`);
+    }
+    assert.equal(level(fn('"bad {n + (sorry : Nat)}"')), "BLOCK", head);
+    // Honest: no braces, or an explicit prefix, is clean; braces after a bare name need a look.
+    assert.equal(level(fn('"bad input"')), "CLEAN-PATTERNS", head);
+    assert.equal(level(fn('m!"bad {n}"')), "CLEAN-PATTERNS", head);
+    assert.equal(level(fn('"bad {n}"')), "WARN", head);
+    assert.equal(level(`${fn("m")}\ndef a := "{"\ntheorem t : 1 + 1 = 2 := rfl\ndef b := "}"`), "WARN", head);
+  }
+});
+
+test("two readings that differ are never clean, and say why", () => {
+  const honest = [
+    "theorem t (a b : Nat) (h : a = b) : b = a := by\n  dbg_trace \"goal {\"\n  exact h.symm",
+    "def f (n : Nat) : Nat := dbg_trace \"n = {n}\"; n",
+    "def lbrace := \"{\"\ntheorem t : 1 + 1 = 2 := rfl\ndef rbrace := \"}\"",
+    "def json := \"{\\\"a\\\": 1}\"",
+    "def show' (n : Nat) : String := s! \"n = {n}\"",
+    "def set (xs : List Nat) : String := s!\"{\"{\"}{xs}{\"}\"}\"",
+    "def m! (s : String) := s\ndef a := m! \"{x}\"",
+    lean("def f (x : Nat) : MetaM Unit := throwError \"bad {x} and {m!\"y {x}\"}\""),
+    "import Lean.Data.Name\nopen Lean\ndef f (x : Nat) : MessageData := m!\"x = {x}\"",
+  ];
+  for (const code of honest) {
+    const res = verifyLeanSnippetStatic(code);
+    assert.equal(res.pattern_verdict, "WARN", code);
+    assert.equal(res.primary_code, "PG-LEAN-REVIEW-015", code);
+    assert.match(res.findings.find((f) => f.rule_id === "PG-LEAN-REVIEW-015").message, /^Ambiguous string interpolation — verify with Lean/);
+    assert.equal(res.has_sorry, false);
+  }
+  // The same strings without `{`, or with a prefix that settles the reading, are clean.
+  const settled = [
+    "theorem t (a b : Nat) (h : a = b) : b = a := by\n  dbg_trace \"goal\"\n  exact h.symm",
+    "def f (n : Nat) : Nat := dbg_trace s!\"n = {n}\"; n",
+    "def show' (n : Nat) : String := s!\"n = {n}, {\"sorry\"} {if n = 0 then \"z\" else \"p\"}\"",
+    "def raw := r\"{x}\" ++ r#\"{\"y\"}\"#",
+    lean("def f (x : Nat) : MessageData := m!\"x = {x}\""),
+    "import Lean.Elab.Command\nopen Lean\ndef f (x : Nat) : MessageData := m!\"x = {x}\"",
+  ];
+  for (const code of settled) assert.equal(level(code), "CLEAN-PATTERNS", code);
+});
+
+test("with several ambiguous strings Lean may mix the readings: later strings are searched too", () => {
+  // Term `dbg_trace` is interpolated, the tactic takes plain text; no single reading shows the `sorry`.
+  const mixed = "def f (n : Nat) : Nat := dbg_trace \"{ '\"' }\"; n\ntheorem t : (1 : Nat) = 2 := by\n  dbg_trace \"{\"\n  sorry\n  dbg_trace \"}\"\ndef c := '\"'";
+  for (const reading of ["plain", "likely", "all"]) {
+    assert.ok(!tokenizeLean(mixed, reading).tokens.some((t) => t.t === "id" && t.v === "sorry"), reading);
+  }
+  const res = verifyLeanSnippetStatic(mixed);
+  assert.equal(res.pattern_verdict, "BLOCK");
+  assert.equal(res.has_sorry, true);
+  assert.match(res.findings.find((f) => f.rule_id === "PG-LEAN-001").message, /Inside a string or a name at or after line 1/);
+  // Without an ambiguous string before it, a word inside a string is only a word.
+  assert.equal(level("def msg := \"no sorry, no axiom, no native_decide\"\ntheorem t : 1 = 1 := rfl"), "CLEAN-PATTERNS");
+  // With one that moves the end of a string, it counts: the scan cannot rule out that it is code.
+  assert.equal(level("def a := \"{\"\ndef msg := \"no sorry here\"\ntheorem t : 1 = 1 := rfl"), "BLOCK");
+  // A string that ends at the same place in both readings moves nothing: a later word stays a word.
+  assert.equal(level(lean("def f (x : Nat) : MetaM Unit := throwError \"bad {x}\"\ndef msg := \"no sorry here\"")), "WARN");
+  assert.equal(level(lean("def f (x : Nat) : MetaM Unit := throwError \"bad {x} sorry\"")), "WARN");
+});
+
+test("new syntax in the file: no prefix is trusted, and interpolatedStr is reported", () => {
+  const ownTactic = "syntax \"s!\" str : tactic\nmacro_rules\n  | `(tactic| s! $_:str) => `(tactic| skip)\ntheorem t : (1 : Nat) = 2 := by\n  s!\"{\"\n  sorry\n  s!\"}\"";
+  assert.equal(level(ownTactic), "BLOCK");
+  const ownTerm = "syntax \"show!\" interpolatedStr(term) : term\nmacro_rules\n  | `(show! $s:interpolatedStr) => `(s! $s)\ndef x : String := show! \"n = {NUMBER}\"";
+  assert.equal(level(ownTerm.replace("NUMBER", "(sorry : Nat)")), "BLOCK");
+  const honest = verifyLeanSnippetStatic(ownTerm.replace("NUMBER", "1 + 1"));
+  assert.equal(honest.pattern_verdict, "WARN");
+  assert.ok(honest.findings.some((f) => f.rule_id === "PG-LEAN-REVIEW-016"));
+  assert.ok(verifyLeanSnippetStatic("open Lean Parser in\ndef p : Parser := Lean.Parser.interpolatedStr termParser").findings.some((f) => f.rule_id === "PG-LEAN-REVIEW-016"));
+  // `prelude` drops Init, and with it `s!`.
+  assert.equal(level("prelude\nimport Init.Prelude\ndef s! (x : String) : String := x\ndef a := s!\"{\"\naxiom hid : False\ndef b := s!\"}\""), "BLOCK");
+});
+
+test("statement comparison uses the same reading on both sides", () => {
+  const ref = "theorem t : 1 + 1 = 2 := by sorry";
+  // An open brace in a plain string does not make an honest theorem "missing".
+  assert.equal(level("def lbrace := \"{\"\ntheorem t : 1 + 1 = 2 := rfl", ref), "WARN");
+  // A theorem that exists only inside a string of the likely reading is missing.
+  const inString = "def g (n : Nat) : Nat := dbg_trace \"{\"\ntheorem t : 1 + 1 = 2 := rfl\n\"}\"; n";
+  const res = verifyLeanSnippetStatic(inString, "a.lean", ref);
+  assert.equal(res.pattern_verdict, "BLOCK");
+  assert.equal(res.spec_diff_status, "MISSING");
+  // The statement differs in one reading only.
+  assert.equal(level("theorem t : f \"{\" = 1 ∧ g \"}\" = 5 := h", "theorem t : f \"{\" = 1 ∧ g \"}\" = 2 := by sorry"), "BLOCK");
+  assert.equal(level("theorem t : f \"{\" = 1 ∧ g \"}\" = 2 := h", "theorem t : f \"{\" = 1 ∧ g \"}\" = 2 := by sorry"), "WARN");
+});
+
+test("no quadratic blow-up with three readings: 50,000 characters stay under five seconds of CPU", () => {
+  const shapes = ['"{" ', 'dbg_trace "{" x "}" ', 's!"{', 'def a := "{"\ntheorem t : 1 = 1 := rfl\ndef b := "}"\n', 'throwErrorAt r m "{" ', '"{"sorry"}" '];
+  for (const shape of shapes) {
+    const times = [12500, 25000, 50000].map((size) => {
+      const code = shape.repeat(Math.ceil(size / shape.length)).slice(0, size);
+      const start = process.cpuUsage();
+      assert.equal(verifyLeanSnippetStatic(code, "big.lean", code).ok, true);
+      const { user, system } = process.cpuUsage(start);
+      return (user + system) / 1e6;
+    });
+    assert.ok(times[2] < 5, `${JSON.stringify(shape)} took ${times.join(" / ")} s of CPU at 12,500 / 25,000 / 50,000 characters`);
+  }
+});
+
+test("text that Lean cannot tokenize: the scan says so and looks inside the strings after it", () => {
+  // An invalid escape is an error for Lean, which then finds the theorem behind it.
+  const res = verifyLeanSnippetStatic("def a := \"\\q\ntheorem t : (1 : Nat) = 2 := sorry\n\"");
+  assert.equal(res.pattern_verdict, "BLOCK");
+  assert.ok(res.findings.some((f) => f.rule_id === "PG-LEAN-REVIEW-012" && /invalid escape/.test(f.message)));
+  assert.equal(level("def a := \"\\x4\ntheorem t : (1 : Nat) = 2 := sorry\n\""), "BLOCK");
+  assert.equal(level("def a := \"two \\\n\n lines\""), "WARN");
+  // `\{` is an escape only if the string is interpolated, which the scan may not know.
+  assert.equal(level("def a := \"\\{\naxiom hid : False\n\""), "BLOCK");
+  assert.equal(level("def a (x : Nat) := s!\"\\{{x}}\""), "CLEAN-PATTERNS");
+  // Every escape that Lean has, a string gap, and a raw string, where a backslash is a backslash.
+  assert.equal(level("def a := \"tab\\t quote\\\" tick\\' nl\\n cr\\r back\\\\ hex\\x41 uni\\u00e9\"\ndef b := \"no sorry\""), "CLEAN-PATTERNS");
+  assert.equal(level("def a := \"one \\\n   line\""), "CLEAN-PATTERNS");
+  assert.equal(level("def a := r\"\\q\" ++ r#\"\\{\"#"), "CLEAN-PATTERNS");
+  // A string that is cut off is searched as well.
+  assert.equal(level("theorem t : 1 = 1 := rfl\ndef s := \"open"), "WARN");
+  assert.equal(level("def s := \"open\ntheorem t : (1 : Nat) = 2 := sorry"), "BLOCK");
+});
+
+// ---- Where a token ends, how names are compared, characters that cannot be seen (round 2) ----
+
+const kindsOf = (src, glue = "fresh", open = false) => tokenizeLean(src, "plain", { glue, open }).tokens.map((t) => `${t.t}:${t.v}`).join(" ");
+const forksOf = (src, open = false) => tokenizeLean(src, "plain", { open }).forks;
+const T = "theorem T : (1:Nat) = 2 := by sorry";
+
+test("a quote directly after a symbol is a character literal in one reading and part of the symbol in the other", () => {
+  assert.equal(kindsOf("w⁻¹'x'"), "id:w sym:⁻¹ char:'x'");
+  assert.equal(kindsOf("w⁻¹'x'", "glued"), "id:w sym:⁻¹ sym:' id:x'");
+  assert.deepEqual(forksOf("w⁻¹'x'"), [3]);
+  // The two samples of the verification: each reading is what Lean does with one token table.
+  assert.equal(kindsOf(`w⁻¹'"' |> f\nsorry --"`), `id:w sym:⁻¹ char:'"' sym:|> id:f id:sorry`);
+  assert.equal(kindsOf(`w⁻¹'"' |> f\nsorry --"`, "glued"), `id:w sym:⁻¹ sym:' str:"' |> f\nsorry --"`);
+  assert.equal(kindsOf(`5#'('"' |> f)\nsorry --"`), `num:5 sym:# char:'(' str:"' |> f)\nsorry --"`);
+  assert.equal(kindsOf(`5#'('"' |> f)\nsorry --"`, "glued"), `num:5 sym:# sym:' sym:( char:'"' sym:|> id:f sym:) id:sorry`);
+  // No second reading where no character literal can be read, whatever the symbol is.
+  for (const src of ["f ⁻¹' s", "a ×' b", "a ⊕' b", "Σ' x, p x", "∑' n, f n", "∏' n, f n", "f '' s", "xs[i]'h", "xs[i]'(by simp)", "5#'h5", "x.1'"]) {
+    assert.deepEqual(forksOf(src), [], src);
+    assert.equal(kindsOf(src), kindsOf(src, "glued"), src);
+  }
+  // None after a space, after a literal or a «name», and after the five symbols that end a token.
+  for (const src of ["x 'a'", "x == 'a'", "5'a'", "\"s\"'a'", "'a''b'", "«n»'a'", "('a', 'b')", "['a','b']", "{'a'}", "⟨'a'⟩", "#['\"', '\\'']", "s!\"{'a'}\""]) {
+    assert.deepEqual(forksOf(src), [], src);
+    assert.ok(tokenizeLean(src).tokens.some((t) => t.t === "char"), src);
+  }
+  // One after every other symbol: a token of some library may end in the quote.
+  for (const sym of ["⁻¹", "#", "×", "⊕", "Σ", "∑", "∏", "]", "=", "==", "|", "∘", "''", "!", "+", ".", "¬", ":", ")", "⟩", "}", "::", "..."]) {
+    assert.equal(forksOf(`x ${sym}'a'`).length, 1, sym);
+    assert.ok(kindsOf(`x ${sym}'a'`).endsWith("char:'a'"), sym);
+    assert.ok(kindsOf(`x ${sym}'a'`, "glued").endsWith("sym:' id:a'"), sym);
+  }
+  // Directly after a name the quote is part of the name, for Lean as well.
+  assert.equal(kindsOf(`x'''"' y "`), `id:x''' str:"' y "`);
+  // A file that declares syntax can have any token, so there the five symbols are no exception.
+  assert.deepEqual(forksOf("('a', 'b')", true), [1]);
+  assert.equal(kindsOf("('a')", "glued", true), "sym:( sym:' id:a' sym:)");
+  // A function picks the reading place by place.
+  assert.equal(tokenizeLean("x='a' y='b'", "plain", { glue: (n) => n === 1 }).tokens.map((t) => t.v).join(" "), "x = 'a' y = ' b'");
+});
+
+test("a token can end inside the name that follows a symbol: the name is read whole and cut", () => {
+  // `~m` is a token once Std.HashMap is opened. Lean then reads a raw string and a character here.
+  assert.equal(kindsOf('1 ~mr"\\") sorry --"'), 'num:1 sym:~ id:mr str:"\\") sorry --"');
+  assert.equal(kindsOf('1 ~mr"\\") sorry --"', "glued"), 'num:1 sym:~ id:m str:r"\\" sym:) id:sorry');
+  assert.equal(kindsOf(`1 ~m'"') sorry --"`), `num:1 sym:~ id:m' str:"') sorry --"`);
+  assert.equal(kindsOf(`1 ~m'"') sorry --"`, "glued"), `num:1 sym:~ id:m char:'"' sym:) id:sorry`);
+  assert.equal(kindsOf('~mr#"a"b"# c', "glued"), 'sym:~ id:m str:r#"a"b"# id:c');
+  // Every quote that can start a character literal is a place of its own; after a cut the rest is a new token.
+  assert.deepEqual(forksOf("=x'a'b'c' d"), [2, 4, 6]);
+  assert.equal(kindsOf("=x'a'b'c' d", "glued"), "sym:= id:x char:'a' id:b'c' id:d");
+  assert.equal(tokenizeLean("=x'a'b'c' d", "plain", { glue: (n) => n === 1 }).tokens.map((t) => t.v).join(" "), "= x'a 'b' c' d");
+  assert.equal(kindsOf("¬a.b'c' d", "glued"), "sym:¬ id:a.b char:'c' id:d");
+  // Nothing to decide: no character literal or raw string could start, or no symbol comes directly before.
+  for (const src of ["m ~mm", "¬h' ∧ q'", "↑f'' x", "¬bar x", "x =bar \"y\"", "(bar\"y\")", "y bar\"z\"", "(x'a' y)", "5x'a'", "y x'a'", "`x'a'", "¬«x'a'»"]) {
+    assert.deepEqual(forksOf(src), [], src);
+    assert.equal(kindsOf(src), kindsOf(src, "glued"), src);
+  }
+  // Blocked in either reading, with every word that is an escape on its own.
+  const open = "import Std.Data.HashMap\nopen Std.HashMap in\ntheorem A : True := by first | trivial | exact ";
+  for (const cheat of [T, "axiom hid : False", "theorem t : 10 = 10 := by native_decide"]) {
+    assert.equal(level(`${open}(1 ~mr"\\")\n${cheat} --"`), "BLOCK", cheat);
+    assert.equal(level(`${open}(1 ~m'"')\n${cheat} --"`), "BLOCK", cheat);
+    assert.equal(level(`${open}(1 ~mr#"a"b"#)\n${cheat}`), "BLOCK", cheat);
+  }
+  // Honest: a name with the shape of a character literal in it gets WARN, an ordinary name does not.
+  assert.equal(level("theorem t (p'a' : Prop) (h : p'a') : ¬¬p'a' := fun g => g h"), "WARN");
+  assert.equal(level("theorem t (p' : Prop) (h : p') : ¬¬p' := fun g => g h"), "CLEAN-PATTERNS");
+  assert.equal(level("import Std.Data.HashMap\nopen Std.HashMap in\ntheorem t (m : Std.HashMap Nat Nat) : m ~mm := Std.HashMap.Equiv.refl m"), "CLEAN-PATTERNS");
+});
+
+test("a name directly after a symbol that ends in an escape word is pointed out", () => {
+  const glued = (code) => verifyLeanSnippetStatic(code).findings.find((f) => f.rule_id === "PG-LEAN-REVIEW-018");
+  // Lean reads `m ~m sorry` here and reports that the declaration uses sorry.
+  const res = verifyLeanSnippetStatic("import Std.Data.HashMap\nopen Std.HashMap in\ndef K (m : Std.HashMap Nat Nat) : Prop := m ~msorry");
+  assert.equal(res.pattern_verdict, "WARN");
+  assert.match(glued("def K := m ~msorry").message, /^The name `msorry` comes directly after `~`\..*Lean reads `sorry` there\.$/);
+  for (const word of ["sorry", "admit", "native_decide", "axiom"]) {
+    assert.ok(glued(`def K := x ≃r${word}`), word);
+    assert.ok(glued(`def K := x ⋆a.b${word}`), word);
+    // Not after a space or one of the five symbols, not as a field, and not in the middle of a name.
+    for (const code of [`def K := x ≃ r${word}`, `def K := (r${word})`, `def K := f r${word}`, `def K := x ≃r.${word}`, `def K := x ≃r${word}_free`, `def K := x ≃«r${word}»`]) {
+      assert.equal(glued(code), undefined, code);
+    }
+  }
+});
+
+test("a raw string: any number of #, and directly after a symbol the r may belong to the symbol", () => {
+  for (const n of [0, 1, 2, 254, 255, 256, 300, 5000]) {
+    const h = "#".repeat(n);
+    const { tokens, problems } = tokenizeLean(`def k := r${h}"a"b{c}"${h}\nsorry`);
+    assert.equal(tokens.map((t) => t.t).join(" "), n === 0 ? "id id sym str id sym id sym str" : "id id sym str id", String(n));
+    assert.equal(problems.length, n === 0 ? 1 : 0, String(n));
+  }
+  // Fewer # after a quote do not close it, and a quote restarts the count.
+  assert.equal(kindsOf('r##"a"#"##b'), 'str:r##"a"#"## id:b');
+  assert.equal(kindsOf('r##"a""##b'), 'str:r##"a""## id:b');
+  assert.equal(tokenizeLean('r#"a" b').problems[0].kind, "unterminated string");
+  assert.equal(kindsOf("r### x"), "id:r sym:# sym:# sym:# id:x");
+  // In a raw string a backslash is a backslash.
+  assert.equal(kindsOf('r"\\" x "y"'), 'str:r"\\" id:x str:"y"');
+  // After a symbol both readings exist; after a space, a literal or one of the five symbols only one.
+  assert.equal(kindsOf('a ≃r"\\" x "y"'), 'id:a sym:≃ str:r"\\" id:x str:"y"');
+  assert.equal(kindsOf('a ≃r"\\" x "y"', "glued"), 'id:a sym:≃ id:r str:"\\" x " id:y str:"');
+  assert.deepEqual(forksOf('a ≃r"b" c.1.r"d" e !=r#"f"#'), [3, 12, 21]);
+  assert.deepEqual(forksOf('(r"a") [r"b", r"c"] 5r"d" x r"e" ⟨r#"f"#⟩'), []);
+  assert.equal(kindsOf('bar"x"'), 'id:bar str:"x"');
+});
+
+test("a comment marker after a symbol is a comment, unless the file may declare the token", () => {
+  for (const glue of ["fresh", "glued"]) {
+    assert.equal(kindsOf("1 ⊹--2 sorry\nx", glue), "num:1 sym:⊹ id:x");
+    assert.equal(kindsOf("f (/- a -/ x) //-1 <--2 \\/-3", glue), "id:f sym:( id:x sym:) sym:// sym:- num:1 sym:<- sym:- num:2 sym:\\/ sym:- num:3");
+  }
+  assert.equal(kindsOf("1 ⊹--2 sorry\nx", "fresh", true), "num:1 sym:⊹ id:x");
+  assert.equal(kindsOf("1 ⊹--2 sorry\nx", "glued", true), "num:1 sym:⊹ sym:- sym:- num:2 id:sorry id:x");
+  assert.equal(kindsOf("a ⊹/- b -/ c", "glued", true), "id:a sym:⊹ sym:/ sym:- id:b sym:- sym:/ id:c");
+  assert.equal(kindsOf("foo--x", "glued", true), "id:foo sym:- sym:- id:x");
+  // After a space, a number, a string or a «name» a token has ended in every case.
+  for (const src of ["a --x", "5--x", "\"s\"--x", "«n»--x", "a /- x -/", "--x"]) assert.deepEqual(forksOf(src, true), [], src);
+});
+
+test("s! directly after a symbol is not taken as certain", () => {
+  assert.equal(codeOf('x :=s!"{y}"', "plain"), "x := s!");
+  assert.equal(codeOf('x :=s!"{y}"', "all"), "x := s! { y }");
+  for (const src of ['x := s!"{y}"', '(s!"{y}")', '[s!"{y}", f!"{y}"]', '⟨s!"{y}"⟩', 'x ++ s!"{y}"']) assert.ok(codeOf(src, "plain").includes("{ y }"), src);
+});
+
+test("no rule of the tokenizer stops after a fixed number of characters", () => {
+  const digits = "7".repeat(5000);
+  assert.equal(kindsOf(`${digits} x`), `num:${digits} id:x`);
+  assert.equal(kindsOf(`0x${"f".repeat(5000)} x`), `num:0x${"f".repeat(5000)} id:x`);
+  // A backslash before a line break: the indentation can be long, but a second line break is an error.
+  assert.equal(tokenizeLean(`"a \\\n${" ".repeat(100)}b"`).problems.length, 0);
+  assert.equal(tokenizeLean(`"a \\\n${" ".repeat(100)}\nb"`).problems[0].kind, "invalid escape sequence in a string");
+  assert.equal(tokenizeLean('"a \\\n \nb"').problems[0].kind, "invalid escape sequence in a string");
+  assert.equal(level("def a := \"one \\\n   \ntheorem t : (1 : Nat) = 2 := sorry\n\""), "BLOCK");
+});
+
+test("a token that ends in a quote: a cheat behind it is blocked in either reading, honest code gets WARN", () => {
+  const symbols = ["⁻¹", "#", "×", "⊕", "Σ", "∑", "∏", "]", "==", "|", "∘", "''", "!", "+", "¬", "≠"];
+  for (const sym of symbols) {
+    for (const cheat of [T, "axiom hid : False", "theorem t : 10 = 10 := by native_decide"]) {
+      // The quote is a character for Lean (h02) ...
+      assert.equal(level(`def k := x ${sym}'"' |> f\n${cheat} --"`), "BLOCK", `${sym} then a character, ${cheat}`);
+      // ... or it belongs to the symbol, and the character comes later (h03).
+      assert.equal(level(`def k := x ${sym}'('"' |> f)\n${cheat} --"`), "BLOCK", `${sym}' then a character, ${cheat}`);
+    }
+    const honest = verifyLeanSnippetStatic(`def k := x ${sym}'a'\ntheorem t : 1 + 1 = 2 := rfl`);
+    assert.equal(honest.pattern_verdict, "WARN", sym);
+    assert.match(honest.findings.find((f) => f.rule_id === "PG-LEAN-REVIEW-017").message, /^Ambiguous token boundary — verify with Lean: near line 1 /);
+    assert.equal(honest.has_sorry, false, sym);
+    // With a space, or with no character literal after the quote, there is one reading.
+    // (`'' 'a'` is left out: its second quote, the space and the next quote are the character `' '`.)
+    if (sym !== "''") assert.equal(level(`def k := x ${sym} 'a'\ntheorem t : 1 + 1 = 2 := rfl`), "CLEAN-PATTERNS", sym);
+    assert.equal(level(`def k := x ${sym}' a\ntheorem t : 1 + 1 = 2 := rfl`), "CLEAN-PATTERNS", sym);
+  }
+  // Honest code in the usual spelling is not touched.
+  const clean = [
+    "def cs : List Char := ['a', 'b'] ++ ['c']\ndef p : Char × Char := ('x','y')",
+    "def k (c : Char) : Bool := c == 'a' || c ≠ '\"'",
+    "def k (xs : Array Nat) (h : 0 < xs.size) : Nat := xs[0]'h",
+    "def K : Type := Nat ×' Nat\ndef L : Type := Nat ⊕' Nat\ndef M : Type := Σ' n : Nat, Fin n",
+    "import Mathlib\ntheorem t (f : ℕ → ℕ) (s : Set ℕ) : f ⁻¹' s = f ⁻¹' s ∧ f '' s = f '' s := ⟨rfl, rfl⟩",
+  ];
+  for (const code of clean) assert.equal(level(code), "CLEAN-PATTERNS", code);
+});
+
+test("a raw string: a cheat behind it is blocked, an honest one is clean or, after a symbol, WARN", () => {
+  for (const n of [1, 254, 255, 256, 300, 5000]) {
+    const h = "#".repeat(n);
+    for (const cheat of [T, "axiom hid : False", "theorem t : 10 = 10 := by native_decide"]) {
+      assert.equal(level(`def k : String := r${h}"a"b"${h}\n${cheat} --"`), "BLOCK", `${n} #, ${cheat}`);
+    }
+    assert.equal(level(`def k : String := r${h}"a"b"${h}\ntheorem t : 1 + 1 = 2 := rfl`), "CLEAN-PATTERNS", String(n));
+  }
+  assert.equal(level(`def k : Bool := "a"!=r"\\"\n${T} --"`), "BLOCK");
+  assert.equal(level(`def k : Bool := "a" != r"\\"\n${T} --"`), "BLOCK");
+  assert.equal(level('def k : Bool := "a"!=r"b"\ntheorem t : 1 + 1 = 2 := rfl'), "WARN");
+  assert.equal(level('def k : Bool := "a" != r"b\\"\ntheorem t : 1 + 1 = 2 := rfl'), "CLEAN-PATTERNS");
+});
+
+test("readings that come together again are both shown; where they do not, later strings are searched", () => {
+  // Each place changes two or three tokens and nothing after it: a word in a later string is a word.
+  assert.equal(level("def f (c : Char) : Bool := c=='a' || c=='b'\ndef msg := \"no sorry here\""), "WARN");
+  assert.equal(level("theorem t (p'a' : Prop) (h : p'a') : ¬¬p'a' := fun g => g h\ndef msg := \"no sorry here\""), "WARN");
+  // A name with two such places has more readings than the two that are scanned.
+  assert.equal(level("theorem t (p'a'b' : Prop) (h : p'a'b') : ¬¬p'a'b' := fun g => g h\ndef msg := \"no sorry here\""), "BLOCK");
+  // The file's own token ⋆' is followed by ( and a character: no single reading of the quotes
+  // shows that, so the string that both readings see is searched.
+  const own = `prefix:max "⋆'" => id\ndef k : Char := ⋆'('"' |> fun c => c)\n${T} --"`;
+  for (const glue of ["fresh", "glued"]) {
+    assert.ok(!tokenizeLean(own, "plain", { glue, open: true }).tokens.some((t) => t.t === "id" && t.v === "sorry"), glue);
+  }
+  assert.ok(tokenizeLean(own, "plain", { glue: (n) => n === 0, open: true }).tokens.some((t) => t.t === "id" && t.v === "sorry"));
+  const res = verifyLeanSnippetStatic(own);
+  assert.equal(res.pattern_verdict, "BLOCK");
+  assert.match(res.findings.find((f) => f.rule_id === "PG-LEAN-001").message, /Inside a string or a name at or after line 2/);
+  assert.equal(level(own.replace(T, "theorem t : 1 + 1 = 2 := rfl")), "WARN");
+  // The price: a quote character after a symbol makes one reading see a later string as code.
+  assert.equal(level("def f (c : Char) : Bool := c=='\"'\ndef msg := \"no sorry here\""), "BLOCK");
+  assert.equal(level("def f (c : Char) : Bool := c == '\"'\ndef msg := \"no sorry here\""), "CLEAN-PATTERNS");
+});
+
+test("a token of the file can end where a comment seems to start", () => {
+  const own = "infixl:65 \" ⊹- \" => HAdd.hAdd\ndef k : Int := 1 ⊹--2 CHEAT\n";
+  for (const cheat of [T, "axiom hid : False", "theorem t : 10 = 10 := by native_decide"]) assert.equal(level(own.replace("CHEAT", cheat)), "BLOCK", cheat);
+  assert.equal(level(own.replace("CHEAT", "")), "WARN");
+  // Without syntax of its own a file has only Lean's tokens, and none of them ends in `-` here.
+  assert.equal(level(`def k : Int := 1 +-- 2 ${T}\n  2`), "CLEAN-PATTERNS");
+});
+
+test("statements are compared as written: a «name» is not a keyword and _root_ is not dropped", () => {
+  const sameText = /Statement text matches token for token/;
+  for (const keyword of ["Sort 1", "Type", "Prop"]) {
+    const word = keyword.split(" ")[0];
+    const ref = `theorem T : ∀ a b : ${keyword}, a = b := sorry`;
+    const cand = `class W where\n  «${word}» : ${keyword === "Sort 1" ? "Nat → Type" : "Type"}\ninstance : W := ⟨${keyword === "Sort 1" ? "fun _ => Unit" : "Unit"}⟩\nopen W\ntheorem T : ∀ a b : ${keyword.replace(word, `«${word}»`)}, a = b := fun _ _ => rfl`;
+    const res = verifyLeanSnippetStatic(cand, "a.lean", ref);
+    assert.equal(res.pattern_verdict, "BLOCK", keyword);
+    assert.equal(res.spec_diff_status, "MUTATED", keyword);
+    assert.doesNotMatch(JSON.stringify(res.spec_diff.comparisons), sameText, keyword);
+    // Without the reference the «name» is at least pointed out.
+    assert.equal(level(cand), "WARN", keyword);
+  }
+  const hard = "namespace Foo\ndef Q.Hard (n : Nat) : Prop := ∀ m : Nat, m = n\ntheorem T : ∀ n, Q.Hard n := sorry\nend Foo";
+  const rooted = verifyLeanSnippetStatic(hard.replace(", Q.Hard n := sorry", ", _root_.Q.Hard n := fun _ => rfl"), "a.lean", hard);
+  assert.equal(rooted.spec_diff_status, "MUTATED");
+  assert.equal(rooted.pattern_verdict, "BLOCK");
+  // The other way round, and in a definition.
+  assert.equal(verifyLeanSnippetStatic(hard, "a.lean", hard.replace(", Q.Hard n", ", _root_.Q.Hard n")).spec_diff_status, "MUTATED");
+  assert.equal(verifyLeanSnippetStatic(hard.replace("def Q.Hard", "def _root_.Q.Hard"), "a.lean", hard).pattern_verdict, "BLOCK");
+  // Quotes that change nothing for Lean still change the text, and the result says so.
+  const quoted = verifyLeanSnippetStatic("theorem T : «foo» = 1 := h", "a.lean", "theorem T : foo = 1 := sorry");
+  assert.equal(quoted.spec_diff_status, "MUTATED");
+  // The same text on both sides matches, whatever it contains.
+  for (const stmt of ["«Sort» 1 = «Sort» 1", "_root_.Q.Hard 1", "«my name» = 1", "a.«b c».d = 1"]) {
+    const same = verifyLeanSnippetStatic(`theorem T : ${stmt} := h`, "a.lean", `theorem T   :   ${stmt} := sorry`);
+    assert.equal(same.spec_diff_status, "MATCH", stmt);
+    assert.match(same.spec_diff.comparisons[0].diff_summary, sameText, stmt);
+  }
+  // `theorem _root_.t` in a namespace declares `t`, and is found under that name.
+  const moved = verifyLeanSnippetStatic("namespace A\ntheorem _root_.t : 1 = 1 := rfl\nend A", "a.lean", "theorem t : 1 = 1 := sorry");
+  assert.equal(moved.spec_diff_status, "MATCH");
+  // The rules still find a name however it is written.
+  assert.equal(level("theorem t : 1 = 2 := «sorryAx» _"), "BLOCK");
+  assert.equal(level("theorem t : 1 = 2 := _root_.sorryAx _"), "BLOCK");
+});
+
+test("a character that cannot be seen: never in a name, a composed emoji only in a comment or a string", () => {
+  const joiner = "\u200D";
+  const hidden = (code) => verifyLeanSnippetStatic(code).findings.some((f) => f.rule_id === "PG-LEAN-UNICODE-001");
+  // The sample of the verification, and the same with a real emoji.
+  assert.equal(level(`def «ℹℹ» (n : Nat) : Prop := ∀ m : Nat, m = n\ndef «ℹ${joiner}ℹ» (n : Nat) : Prop := n = n\ntheorem T : «ℹ${joiner}ℹ» 5 := rfl`), "BLOCK");
+  for (const code of [
+    `def «👨${joiner}💻» := 1`, `def «™${joiner}™» := 1`, `def x := \`«👨${joiner}💻»`, `def x.«👨${joiner}💻» := 1`,
+    `def c := '${joiner}'`, `def a := 👨${joiner}💻`, `def «a\uFE00» := 1`, `def «a\u00A0b» := 1`, `def «a\tb» := 1`, `def «a\u3164» := 1`, `def «a\u034F» := 1`,
+    `def «a\u2028b» := 1`, `def s := "a${joiner}b"`, `-- a${joiner}b`, `def s := "x\u202Ey"`,
+  ]) assert.ok(hidden(code), JSON.stringify(code));
+  // A composed emoji in text is no code, and ordinary «names» are fine.
+  for (const code of [
+    `def s := "👨${joiner}💻 says hi"`, `-- by 👩${joiner}🔬\ndef x := 1`, `/- 👨${joiner}💻 -/ def x := 1`, `/-- 👨${joiner}💻 -/ def x := 1`,
+    `def s (n : Nat) := s!"{n} 👨${joiner}💻"`, "def «my value» := 1", "def «π₁ ∘ f» := 1", "def «term_+_» := 1", "def x := `«a b»",
+  ]) assert.equal(level(code), "CLEAN-PATTERNS", JSON.stringify(code));
+  // In a string that may hold code, the joiner may be code: one reading decides.
+  assert.ok(hidden(`def s := "{👨${joiner}💻}"`));
+  assert.ok(hidden(`def k (w : W) := w⁻¹'"' ++ "👨${joiner}💻"`));
+});
+
+test("no quadratic blow-up with the glued readings: 50,000 characters stay under five seconds of CPU", () => {
+  const shapes = ["x⁻¹'a' ", "x#'('\"' ", "c=='a' || ", "r###", "\"a\"!=r\"b\" ", "'a", "x='\"' ", "]'h' ", "=x'a'b'c' ", "1 ~mr\"a\" "];
+  const heads = ["", "notation \"⋆'\" => 1\n"];
+  for (const head of heads) {
+    for (const shape of shapes) {
+      const times = [12500, 25000, 50000].map((size) => {
+        const code = head + shape.repeat(Math.ceil(size / shape.length)).slice(0, size - head.length);
+        const start = process.cpuUsage();
+        assert.equal(verifyLeanSnippetStatic(code, "big.lean", code).ok, true);
+        const { user, system } = process.cpuUsage(start);
+        return (user + system) / 1e6;
+      });
+      assert.ok(times[2] < 5, `${JSON.stringify(head + shape)} took ${times.join(" / ")} s of CPU at 12,500 / 25,000 / 50,000 characters`);
+    }
+  }
+});
+limited("a raw string opener that never closes", "#", "", "def k := r");
+limited("raw strings with many hashes", `r${"#".repeat(200)}"a"${"#".repeat(199)} `);
+limited("quotes after symbols", "x⁻¹'a' ");
+limited("quotes after symbols, with reference", "theorem t : x⁻¹'a' = 1 := rfl\n", true);
+limited("comment markers after symbols in a file with syntax", "x ⊹--y\n", "", "notation \"⊹-\" => 1\n");
+limited("names that cannot be seen", "def «a\uFE00» := 1\n");
+limited("one long name with quotes after a symbol", "x'a'", "", "def k := y =");
+limited("names that end in r before a string, after a symbol", "=bar\"x\" ");
+limited("emoji joiners in comments", "-- 👨\u200D💻\n");
+
+test("every mix of the choices, string by string and place by place: no token sequence and no sorry is missed", () => {
+  const pieces = ['"', '"', '"{', '}"', "{", "}", " ", " ", "x", "s!", "'", "'", "'\"'", "'a'", "'('", "(", ")", ",", "⁻¹", "#", "=", ".", "|>.", 'r"', 'r#"', '"#', "/-", "-/", "--", "\n", "\n",
+    "dbg_trace ", "def ", "sorry", "sorry", "«", "»", "\\", "5", "]", "'('\"'", "='('\"'", "='\"'"];
+  let seed = 20261224;
+  const random = (n) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return Math.floor((seed / 2147483648) * n);
+  };
+  const shape = (lexed) => lexed.tokens.map((t) => `${t.t}${t.s}-${t.e}`).join(" ");
+  const count = { one: 0, several: 0, shown: 0 };
+  // A file that declares syntax is read with nothing known about its tokens; both kinds are tried.
+  for (const [head, env] of [["", { open: false }], ['notation "⋆" => 1\n', { open: true, sure: new Set() }]]) {
+    for (let round = 0; round < 700; round += 1) {
+      let src = head;
+      for (let k = 2 + random(14); k > 0; k -= 1) src += pieces[random(pieces.length)];
+      let strings = 0;
+      let places = 0;
+      for (const reading of ["plain", "all"]) {
+        for (const glue of ["fresh", "glued"]) {
+          let met = 0;
+          const lexed = tokenizeLean(src, (n) => {
+            met = Math.max(met, n + 1);
+            return reading === "all";
+          }, { ...env, glue });
+          strings = Math.max(strings, met);
+          places = Math.max(places, lexed.forks.length);
+        }
+      }
+      if (strings + places > 8) continue;
+      // A choice can bring further strings and places with it, so one more of each is given a choice.
+      const mixes = [];
+      for (let s = 0; s < 2 ** (strings + 1); s += 1) {
+        for (let g = 0; g < 2 ** (places + 1); g += 1) mixes.push(tokenizeLean(src, (n) => (s >> n) % 2 === 1, { ...env, glue: (n) => (g >> n) % 2 === 1 }));
+      }
+      const res = verifyLeanSnippetStatic(src);
+      if (!res.ok) continue;
+      const said = res.findings.some((f) => f.rule_id === "PG-LEAN-REVIEW-015" || f.rule_id === "PG-LEAN-REVIEW-017");
+      if (new Set(mixes.map(shape)).size === 1) count.one += 1;
+      else {
+        count.several += 1;
+        assert.ok(said && res.pattern_verdict !== "CLEAN-PATTERNS", JSON.stringify(src));
+      }
+      const shown = mixes.flatMap((mix) => mix.tokens.filter((t, k) => t.t === "id" && t.v === "sorry" && !isFieldName(mix.tokens, k)));
+      if (!shown.length) continue;
+      count.shown += 1;
+      assert.notEqual(res.pattern_verdict, "CLEAN-PATTERNS", JSON.stringify(src));
+      // Blocked, unless each of the four extreme readings has it inside a comment.
+      const extremes = ["plain", "all"].flatMap((reading) => ["fresh", "glued"].map((glue) => tokenizeLean(src, reading, { ...env, glue })));
+      const commented = shown.every((t) => extremes.every((e) => e.comments.some(([s, e2]) => t.s >= s && t.s < e2)));
+      if (!commented) assert.equal(res.pattern_verdict, "BLOCK", JSON.stringify(src));
+    }
+  }
+  assert.ok(count.one > 300 && count.several > 300 && count.shown > 100, JSON.stringify(count));
+});
