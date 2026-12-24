@@ -166,15 +166,18 @@ export function verifyLeanSnippetStatic(code, targetName = "snippet.lean", refer
     return { ok: false, reason: "reference_spec exceeds the 50,000-character static browser limit.", field: "reference_spec" };
   }
 
-  const { findings, facts, theorems } = scanLeanPatterns(raw);
-  if (hasHiddenCharacters(raw)) {
+  // Lean turns every CR LF into LF before it reads a file: `'` CR LF `'` is a character literal.
+  const lines = (text) => text.replace(/\r\n/g, "\n");
+  const source = lines(raw);
+  const { findings, facts, theorems } = scanLeanPatterns(source);
+  if (hasHiddenCharacters(source)) {
     findings.unshift({
       rule_id: "PG-LEAN-UNICODE-001",
       severity: "error",
       message: "Contains invisible BiDi override, zero-width, or Unicode Tag characters, or a «name» with a character that cannot be seen (Trojan Source risk).",
     });
   }
-  const specDiff = compareLeanSpecDiff(refRaw, raw);
+  const specDiff = compareLeanSpecDiff(lines(refRaw), source);
   findings.push(...specDiff.findings);
 
   const errors = findings.filter((f) => f.severity === "error");

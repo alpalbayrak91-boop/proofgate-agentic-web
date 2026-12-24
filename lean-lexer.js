@@ -32,6 +32,16 @@
 //    `x ~mr"\"` holds a raw string and `x ~m'"'` a character. For a name directly after a symbol,
 //    "fresh" reads the whole name, and "glued" ends it before a quote that can start a character
 //    literal, or before a last `r` that can start a raw string.
+//    A digit directly after a dot is a place as well, if what follows depends on it: Lean reads
+//    only the digits in `p.1e5'` (a field index, then the name `e5'`) and a whole number in
+//    `⋆.1e5` if `⋆.` is a token. "fresh" reads the field index, "glued" the number.
+//    Digits before a name are one as well, wherever they stand: where Lean updates a field
+//    (`{ p with 1e5' := f }`, `where 1e5' := f`) it reads the index 1 and the name `e5'`, and
+//    everywhere else a whole number and a quote. "fresh" reads the number, "glued" the index.
+//    So is a comment marker behind `<`, `/` or `\`: in `=<<--` Lean has the token `=<<` and a
+//    comment, and `x <--1` holds `<-` and a minus sign. "fresh" reads `<-`, "glued" the comment.
+//    And so is `#` before letters: `#15ef` can be an anchor of `grind`, which ends after the last
+//    hexadecimal digit, so that `#15efinstance` holds the command `instance`.
 //    A function `(n) => boolean` decides for the n-th such place. `forks` lists them. After `(`,
 //    `[`, `{`, `⟨` and `,` the text always starts a token: no token of core Lean goes on after
 //    one of them with a quote or a letter (checked against the token table of Lean 4.37.1 with Std
@@ -39,6 +49,13 @@
 //    With `open` nothing is taken as known about the tokens, because the file declares syntax:
 //    those five are places like any other, and a comment marker directly after a symbol or a name
 //    is one too. `1 ⊹--2` is no comment if the file declares `⊹-`.
+//
+// Some text is not made of Lean's tokens at all: inside `html% { … }` of Lean.Data.Html, and inside
+// the tags of ProofWidgets, a quote or `--` is only a character. The tokenizer reads it as code all
+// the same and reports it in `problems`, with a kind that starts with "text ".
+//
+// Lean turns every CR LF into LF before it reads a file, and so does this. Offsets count in `source`
+// of the result.
 //
 // Token: { t, v, n, q, s, e, nl, sp }
 //   t   "id" | "name" (`foo) | "num" | "str" | "char" | "sym"
@@ -58,8 +75,11 @@ const ID_REST = /[A-Za-z0-9_'!?α-κμ-ωΑ-ΟΡ΢Τ-Ωϊ-ϻἀ-῾℀-⅏\u{1d4
 const SYMBOLS = [
   "<|>", "|>.", ">>=", "<$>", "<*>", "<->", "&&&", "|||", "^^^", "<<<", ">>>", "~~~", "...",
   ":=", "=>", "->", "<-", "<=", ">=", "!=", "==", "&&", "||", "++", "::", "..", "<|", "|>", "//", "\\/", "/\\",
-  "<;>", ">>", "@[", "⁻¹",
+  "<;>", ">>", "@[", "⁻¹", "=<<", "<=<", "...<", "<...<", "*...<",
 ].sort((a, b) => b.length - a.length);
+
+// The tokens whose last character could open a comment together with a `-` after it.
+const HOLDS_MARKER = new Set(["<-", "//", "\\/"]);
 
 // After one of these a new token starts in every reading, unless the file declares syntax.
 export const OPENERS = new Set(["(", "[", "{", "⟨", ","]);
@@ -87,11 +107,21 @@ const SURE = new Set(SURE_PREFIXES);
 // What may follow a backslash in a string; `\{` only in an interpolated one. A backslash before a
 // line break skips the line break and the indentation after it, but not a second line break.
 // Anything else is an error in Lean, and Lean then goes on reading inside the string.
-const ESCAPE = /[\\"'rnt]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|\r?\n[ \t\r]*(?![ \t\r\n])/y;
+const ESCAPE = /[\\"'rnt]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|\n[ \t\r]*(?![ \t\r\n])/y;
 const CHARACTER = /'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[\\"'rnt])|[^\\])'/uy;
-const NUMBER = /0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\.(?=[0-9])[0-9_]+)?(?:[eE][+-]?[0-9]+)?/y;
+// `1.` is a number for Lean, and so is `1.e+5`; `1..` is `1` and a symbol.
+const NUMBER = /0[xX][0-9a-fA-F_]*|0[bB][01_]*|0[oO][0-7_]*|[0-9][0-9_]*(?:\.(?!\.)(?:[0-9][0-9_]*)?)?(?:[eE][+-]?[0-9][0-9_]*)?/y;
+// A prefix with no digit after it, or a `_` with none (`0x`, `0x1_`, `1_`, `1_e5`).
+const BROKEN_DIGITS = /^0[xXbBoO]_*$|^0[xX].*_$|^[^xX]*_(?![0-9_])/;
+const ASSIGNS = /\s*:=/y;
+const DIGITS = /[0-9]+/y;
+const FIELD_INDEX = /[1-9][0-9]*/y;
+const HEX_DIGITS = /[0-9a-fA-F_]+/y;
+// A word that starts a command, or can stand before one. It can follow an anchor such as `#15ef`
+// without a space, if it does not start with a hexadecimal digit.
+const COMMAND_WORD = /(?:theorem|lemma|instance|opaque|structure|inductive|open|section|namespace|mutual|macro|macro_rules|syntax|notation|notation3|infix|infixl|infixr|prefix|postfix|variable|universe|private|protected|public|noncomputable|partial|unsafe|nonrec|scoped|local|meta|set_option|run_cmd|run_elab|run_meta|initialize|simproc|simproc_decl|register_[a-z_]+|unif_hint|import|include|init_quot|omit)(?![A-Za-z0-9_'!?.])/y;
 // `#` commands of core Lean. Lean takes the longest known token, so `#evalx` is `#eval x`.
-const HASH_COMMAND = /#(?:check_tactic_failure|check_assertions|check_failure|check_tactic|check_simp|check|discr_tree_simp_key|discr_tree_key|dump_async_env_state|eval!|eval|exit|grind_lint|guard_panic|guard_expr|guard_msgs|guard|import_path|info_trees|print|reduce|show_deprecated_modules|synth|time|version|where|widget|with_exporting)/y;
+const HASH_COMMAND = /#(?:check_tactic_failure|check_assertions|check_failure|check_tactic|check_simp|check|discr_tree_simp_key|discr_tree_key|dump_async_env_state|eval!|eval|exit|grind_lint|guard_panic|guard_expr|guard_msgs|guard|html|import_path|info_trees|print|reduce|show_deprecated_modules|synth|time|version|where|widget|with_exporting)/y;
 
 export const BRACKETS = { "(": ")", "[": "]", "{": "}", "⟨": "⟩", "⦃": "⦄", "@[": "]" };
 export const CLOSERS = new Set(Object.values(BRACKETS));
@@ -112,7 +142,7 @@ export function isFieldName(tokens, k) {
 // reading. `lean` says whether names that are macros only after `import Lean`, such as
 // `throwError`, count in the "likely" reading. `open` says that the tokens of the file are unknown.
 export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = true, glue = "fresh", open = false } = {}) {
-  const src = String(source || "");
+  const src = String(source || "").replace(/\r\n/g, "\n");
   const tokens = [];
   const problems = [];
   const comments = []; // [start, end) ranges, used to blank comments without touching anything else
@@ -132,6 +162,7 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
     pattern.lastIndex = k;
     return pattern.exec(src);
   };
+  const isSymbol = (tok, v) => tok !== undefined && tok.t === "sym" && tok.v === v;
   const problem = (kind, at) => problems.push({ kind, at });
   const push = (t, s, e, extra) => {
     tokens.push({ t, v: src.slice(s, e), n: "", q: false, s, e, nl, sp, ...extra });
@@ -160,13 +191,100 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
   // The text at i could start a token. Does it belong to the token before it in this reading?
   const glued = (names) => follows({ sp }, tokens[tokens.length - 1], names) && decide(i);
 
+  // The number at k, read as `numberFnAux` in Lean's Parser/Basic.lean reads it, and whether Lean
+  // reports an error there: a prefix or a `_` without a digit after it, an exponent without digits
+  // (`1e`, `1.5e+`), or a name directly after a bare dot (`1.foo`; the dot is then left out here).
+  function numberAt(k) {
+    const text = matchAt(NUMBER, k)[0];
+    const end = k + text.length;
+    const next = charAt(end);
+    if (text.endsWith(".") && next && (next === "«" || ID_FIRST.test(next))) {
+      // `{ p with 1.foo := 3 }`: where a field is updated, Lean goes on to try a field index.
+      const known = problems.length;
+      const name = identifier(end);
+      problems.length = known;
+      return { end: end - 1, broken: !matchAt(ASSIGNS, name.end) };
+    }
+    return { end, broken: BROKEN_DIGITS.test(text) || (/[eE]/.test(next) && /^[0-9_.]+$/.test(text)) };
+  }
+
+  // Reads the number at k and returns where to go on. After the dot of `x.1` or `x |>.1` Lean reads
+  // a field index: digits only, so `p.1.2` has two of them, and `p.1e5'` and `p.1_'` go on with a
+  // name. In valid code of core Lean a digit directly after a dot is nothing else, but a longer
+  // token can end in that dot.
+  function number(k) {
+    const { end, broken } = numberAt(k);
+    const digits = k + matchAt(DIGITS, k)[0].length;
+    const before = sp ? undefined : tokens[tokens.length - 1];
+    const upTo = (stop) => {
+      push("num", k, stop);
+      return stop;
+    };
+    if (isSymbol(before, "#")) {
+      // `#15ef` is one token as an anchor of `grind`, and in other code nothing that Lean can read.
+      const stop = k + matchAt(HEX_DIGITS, k)[0].length;
+      if (stop > end && src[stop - 1] !== "_" && (!ID_REST.test(charAt(stop)) || (endsAnchor(stop) && decide(k)))) return upTo(stop);
+    }
+    const index = isSymbol(before, ".") || isSymbol(before, "|>.");
+    if (index && (meets(digits, end) || !decide(k))) {
+      if (src[k] === "0") problem("malformed number", k); // there is no field 0
+      return upTo(digits);
+    }
+    if (!index && src[k] !== "0" && !meetsPath(digits, end) && decide(k)) return fieldPath(k, digits);
+    if (broken) problem("malformed number", k);
+    return upTo(end);
+  }
+
+  // Can what stands at k follow the hexadecimal digits of an anchor directly?
+  const endsAnchor = (k) => matchAt(COMMAND_WORD, k) || matchAt(CHARACTER, k) || (src[k] === "r" && rawStringStart(k + 1) >= 0);
+
+  // Where Lean updates a field, it reads a path of field indices and names: `1`, `.`, `2` and `e5'`
+  // in `{ p with 1.2e5' := f }`. Such a path matters only if a name in it goes on after the end of
+  // the number. (`1e+5` and `1.0` are no paths: there is no name with a sign, and no field 0.)
+  function meetsPath(digits, end) {
+    let at = digits;
+    for (let m; at < end && src[at] === "." && (m = matchAt(FIELD_INDEX, at + 1));) at += 1 + m[0].length;
+    if (at < end && src[at] === ".") at += 1;
+    if (at < end && ID_FIRST.test(charAt(at))) while (at <= end && ID_REST.test(charAt(at))) at += charAt(at).length;
+    return at <= end;
+  }
+
+  // Pushes the indices of the path at k, and the name if it comes after a dot. After an index the
+  // name is left to the main loop, which never cuts a name directly after a number.
+  function fieldPath(k, digits) {
+    let at = digits;
+    push("num", k, at);
+    while (src[at] === ".") {
+      const m = matchAt(FIELD_INDEX, at + 1);
+      if (!m && !ID_FIRST.test(charAt(at + 1))) break;
+      push("sym", at, at + 1);
+      const name = m ? undefined : identifier(at + 1);
+      const stop = m ? at + 1 + m[0].length : name.end;
+      push(m ? "num" : "id", at + 1, stop, name && { n: name.n, q: name.q });
+      at = stop;
+      if (name) break;
+    }
+    return at;
+  }
+
+  // A field index ends at `digits`, a number at `end`. If the tokens after the index end at `end` too,
+  // or if a place of its own comes before they do, there is nothing to decide at the index.
+  function meets(digits, end) {
+    if (digits === end) return true;
+    if (src[digits] !== ".") return false;
+    // `1.2` is also `1`, `.`, `2`, and the 2 is a place. `1.e5` is also `1`, `.`, `e5`, and that name
+    // can be cut. `1.e+5` is also `1`, `.`, `e`, `+`, `5`, which ends elsewhere in `1.e+5e5`.
+    const signed = /[eE]/.test(src[digits + 1] || "") && /[+-]/.test(src[digits + 2] || "");
+    return !signed || numberAt(digits + 3).end === end;
+  }
+
   // Does the string literal that starts here hold code in this reading?
   function holdsCode() {
     const at = tokens.length - 1;
     const prev = tokens[at];
     const dot = tokens[at - 1];
     // After a dot the name is a field or a function, not syntax: `x |>.s! "{"`, `(·.s! "{")`.
-    const dotted = dot !== undefined && dot.t === "sym" && (dot.v === "." || dot.v === "|>.");
+    const dotted = isSymbol(dot, ".") || isSymbol(dot, "|>.");
     const head = prev !== undefined && prev.t === "id" && !prev.q && !dotted ? prev.v : "";
     // `≃s!"{"` need not hold the name `s!`: a token that starts at the symbol can end in the `s`.
     if (head && !sp && sure.has(head) && !follows(prev, dot)) return true;
@@ -324,9 +442,7 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
       }
     }
     if (c >= "0" && c <= "9") {
-      const m = matchAt(NUMBER, i);
-      push("num", i, i + m[0].length);
-      i += m[0].length;
+      i = number(i);
       continue;
     }
     if (c === "r") {
@@ -344,11 +460,20 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
     }
     const tick = c === "`" && (src[i + 1] === "«" || ID_FIRST.test(charAt(i + 1)));
     if (c === "#") {
+      const hex = matchAt(HEX_DIGITS, i + 1);
+      if (hex && !/[0-9_]/.test(src[i + 1]) && matchAt(COMMAND_WORD, i + 1 + hex[0].length) && decide(i)) {
+        push("sym", i, i + 1);
+        push("num", i + 1, i + 1 + hex[0].length);
+        i += 1 + hex[0].length;
+        continue;
+      }
       // Anything else after `#` is an operator (`0#w`, `#s`), unless it starts a line like a command
-      // from an imported module (`#find`).
+      // from an imported module (`#find`). Where the name of that command ends is not known here:
+      // `#lintr"\"` can be `#lint` and a raw string. So it is read like a name after a symbol.
       const m = matchAt(HASH_COMMAND, i);
       const atLineStart = (i === 0 || src[i - 1] === "\n") && (!tokens.length || endsTerm(tokens[tokens.length - 1]));
-      const end = m ? i + m[0].length : atLineStart && /[a-z]/.test(src[i + 1] || "") ? identifier(i + 1).end : i;
+      const raw = src[i + 1] === "r" && rawStringStart(i + 2) >= 0; // `#` and a raw string
+      const end = m ? i + m[0].length : atLineStart && !raw && /[a-z]/.test(src[i + 1] || "") ? identifier(i + 1, true).end : i;
       if (end > i) {
         push("id", i, end, { n: src.slice(i, end) });
         i = end;
@@ -358,6 +483,9 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
     if (tick || c === "«" || ID_FIRST.test(c)) {
       const id = identifier(tick ? i + 1 : i, !tick && follows({ sp }, tokens[tokens.length - 1]));
       push(tick ? "name" : "id", i, id.end, { n: id.n, q: id.q });
+      // From here on quotes and comment markers can be text of an HTML page. The tags of ProofWidgets
+      // are syntax only in files that name its namespace `ProofWidgets.Jsx`.
+      if (!tick && ((!id.q && /html$/.test(id.n) && src[id.end] === "%") || id.n.split(".").includes("Jsx"))) problem("text that Lean reads as HTML", i);
       if (!tick && !id.q && LEAN_HEADS_LATER.has(id.n)) later = depth;
       else if (!tick && !id.q && DECLARATIONS.has(id.n)) later = -1;
       i = id.end;
@@ -375,7 +503,9 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
       }
     }
     // A comment marker that a longer token may hold is read one character at a time.
-    const symbol = (!marker && SYMBOLS.find((x) => src.startsWith(x, i))) || c;
+    let symbol = (!marker && SYMBOLS.find((x) => src.startsWith(x, i))) || c;
+    // `=<<--`: the token before can end in the first character, and then a comment starts.
+    if (src[i + 2] === "-" && HOLDS_MARKER.has(symbol) && glued(open)) symbol = c;
     push("sym", i, i + symbol.length);
     i += symbol.length;
   }

@@ -35,9 +35,9 @@ const NATIVE_CONSTANTS = new Set(["ofReduceBool", "ofReduceNat", "trustCompiler"
 const NATIVE_TACTICS = new Set(["native_decide", "bv_decide", "bv_decide?", "bv_check"]);
 const UNSAFE_CONSTANTS = new Set(["unsafeCast", "unsafeIO", "unsafeBaseIO", "unsafeEIO", "lcProof", "lcUnreachable", "lcAny"]);
 const SORRY_OPTIONS = new Set(["byAsSorry", "proofAsSorry", "terminalTacticsAsSorry"]);
-const SEARCH_TACTICS = new Set(["apply?", "exact?", "rw?", "rw??", "rw_search", "hint", "polyrith", "observe?", "plausible", "slim_check"]);
+const SEARCH_TACTICS = new Set(["apply?", "exact?", "rw?", "rw??", "rw_search", "hint", "polyrith", "observe?", "plausible", "slim_check", "impossible", "try?"]);
 // A name that ends in one of these, written directly after a symbol: `x ~msorry` (see the scan).
-const GLUED_ESCAPE = /[^.](sorry|admit|native_decide|axiom)$/;
+const GLUED_ESCAPE = /[^.](sorry|admit|native_decide|axiom|by_elab|run_tac|unsafe)$/;
 
 const ALLOWED_OPTIONS = /^(?:autoImplicit|relaxedAutoImplicit|warningAsError|maxHeartbeats|maxRecDepth|synthInstance\.max(?:Heartbeats|Size)|exponentiation\.threshold|diagnostics(?:\.threshold)?|Elab\.async|linter\..+|pp\..+|trace\..+|profiler(?:\..+)?)$/;
 const ALLOWED_IMPORTS = /^(?:Mathlib|Aesop|Batteries|Qq|ProofWidgets|Plausible|(?:Init|Std|Lean)(?:\..+)?)$/;
@@ -59,6 +59,10 @@ const STANDARD_NAMES = new Set([
 // Prop-valued classes and `Decidable`: an instance cannot change the meaning of a statement.
 const HARMLESS_CLASSES = /^(?:Decidable\w*|Lawful\w*|Nonempty|Subsingleton)$/;
 const META_NAMES = /^(?:IO|BaseIO|EIO|System|FS|Process|CoreM|MetaM|TermElabM|TacticM|CommandElabM|ImportM|Environment|elabCommand|evalExpr)$/;
+// Classes that only show a value to the user, as long as the reference does not use `repr` or a
+// string that is made with them.
+const SHOWING_CLASSES = /^(?:Repr|ReprAtom|ToFormat|ToMessageData|ToExpr|MonadEval\w*|Eval)$/;
+const USES_REPR = /^(?:repr|reprStr|reprPrec|reprArg|format|f!|m!)$/;
 const PRINTING_CLASSES = /^(?:Repr|ReprAtom|ToString|ToFormat|ToMessageData|ToExpr|MonadEval\w*|Eval)$/;
 
 // Characters that are drawn like a Latin letter.
@@ -255,7 +259,8 @@ const isPrelude = ({ tokens }) => isKeyword(tokens[0], "prelude") || (isKeyword(
 //   all     every string holds code
 //   likely  the strings Lean most probably interpolates hold code
 // Whether a quote or an `r"` directly after a symbol (and, in a file that declares syntax, a
-// comment marker) starts a token ("fresh", as in the three readings above) or belongs to that symbol:
+// comment marker) starts a token ("fresh", as in the three readings above) or belongs to that symbol,
+// and whether digits after a dot are a field index ("fresh") or start a number such as `1e5`:
 //   plainGlued, allGlued   the plain and the all reading with every such place glued
 //
 // These are the extremes of each choice. If all of them give the same code tokens, no place has a
@@ -384,6 +389,7 @@ function parseTokens(lexed) {
       const named = isIdent(tokens[nameAt]);
       if (!named && kw !== "instance") continue;
       const end = endOf(k);
+      if (named && end <= nameAt) continue; // `theorem theorem z`: the next word is a command of its own
       const own = [];
       for (let j = k - 1; j >= 0 && (inside[j] || MODIFIERS.has(tokens[j].v)); j -= 1) {
         const attr = attributeAt.get(j);
@@ -527,7 +533,7 @@ export function compareLeanSpecDiff(referenceSpec, candidateCode) {
   const pairs = [];
   for (const name of ["plain", "likely", "all", "plainGlued", "allGlued"]) {
     const pair = [reference[name], candidate[name]];
-    const broken = name !== "plain" && pair[1].problems.length > 0;
+    const broken = name !== "plain" && pair[1].problems.some((p) => p.kind !== "malformed number");
     if (!broken && !pairs.some((p) => p[0] === pair[0] && p[1] === pair[1])) pairs.push(pair);
   }
   const results = pairs.map(([ref, cand]) => compareParsed(parse(ref), parse(cand)));
@@ -558,6 +564,77 @@ function unsureEnd(ref, cand) {
   return importsOf(cand.parsed.tokens).length > 0 && findTerminator(cand.rest, 0, TACTICS_WITH_ASSIGN) >= 0;
 }
 
+// What gives the symbols of a statement their meaning, in order: `instance`, a `deriving` clause (one
+// entry for each class), `deriving instance … for …`, `attribute [instance] …`, and new syntax. Left
+// out are instances of classes that cannot change what a statement means: propositions,
+// `Decidable`, and (unless `showing`) those that only show a value.
+function symbolSources({ tokens, starts, decls, attributes, inside, endOf }, showing) {
+  const ownClasses = new Set(decls.filter((d) => d.kind === "class").map((d) => last(d.name)));
+  const matters = (name) => ownClasses.has(name) || !(HARMLESS_CLASSES.test(name) || (!showing && SHOWING_CLASSES.test(name)));
+  const instanceCommands = new Set(attributes.filter((a) => a.command && /instance$/.test(a.name)).map((a) => a.at));
+  const declAt = new Map(decls.map((d) => [d.at, d]));
+  const found = [];
+  // Attributes, `local`, `scoped` and the priority decide which of two candidates Lean uses.
+  const add = (k, end, names) => {
+    let from = k;
+    while (from > 0 && (inside[from - 1] || (tokens[from - 1].t === "id" && MODIFIERS.has(tokens[from - 1].v)))) from -= 1;
+    const text = tokens.slice(from, end);
+    found.push({ text: canonicalTokens(text).join(" "), shown: text.slice(0, 40).map((tok) => tok.v).join(" "), names });
+  };
+  let type = ""; // the last type declared, which a `deriving` clause is about
+  for (const k of starts) {
+    const d = declAt.get(k);
+    if (d && d.kind !== "instance") {
+      if (["structure", "class", "inductive", "coinductive", "def", "abbrev"].includes(d.kind)) type = last(d.name);
+    } else if (d) {
+      const header = d.body.slice(0, d.statement.length);
+      const { colon } = instanceType(header);
+      if (colon < 0 || matters(last(header[colon + 1].n))) add(k, d.end, header.slice(Math.max(colon, 0)).filter(isIdent).map((tok) => last(tok.n)));
+    } else if (isKeyword(tokens[k], "deriving")) {
+      const command = isKeyword(tokens[k + 1], "instance");
+      const body = tokens.slice(command ? k + 2 : k + 1, endOf(command ? k + 1 : k));
+      const at = command ? body.findIndex((tok) => isKeyword(tok, "for")) : -1;
+      const targets = at < 0 ? [type] : [...new Set(body.slice(at + 1).filter(isIdent).map((tok) => last(tok.n)))];
+      const classes = [...new Set((at < 0 ? body : body.slice(0, at)).filter(isIdent).map((tok) => last(tok.n)).filter(matters))];
+      // One entry for each pair, but a very long command counts as a whole: the pairs would be millions.
+      if (classes.length * targets.length > 256) add(k, k + body.length + (command ? 2 : 1), [...classes, ...targets]);
+      else for (const name of classes) {
+        for (const target of targets) found.push({ text: `deriving ${name} ${target}`, shown: `deriving ${name}, for ${target}`, names: [name, target] });
+      }
+    } else if (SYNTAX_COMMANDS.has(tokens[k].v)) {
+      const end = endOf(k);
+      add(k, end, tokens.slice(k, end).filter((tok) => tok.t === "str").map((tok) => tok.v));
+    } else if (isKeyword(tokens[k], "attribute")) {
+      const end = endOf(k);
+      if (tokens.slice(k, end).some((_, j) => instanceCommands.has(k + j))) add(k, end, []);
+    }
+  }
+  return found;
+}
+
+// `a ≤ b` means what the instance says that Lean finds, and of two that fit it takes the later one;
+// `a ⋈ b` means what the notation says. So the submission has to make the reference's instances
+// and notations, in the same order. One more is worth a look if it is about a type, a class or a
+// symbol of the reference.
+function compareSymbolSources(reference, candidate, add) {
+  const showing = reference.tokens.some((tok) => isIdent(tok) && USES_REPR.test(last(tok.n)));
+  const expected = symbolSources(reference, showing);
+  const own = new Set(reference.decls.filter((d) => DEFINITIONS.has(d.kind)).map((d) => last(d.name)));
+  for (const { names } of expected) names.filter((name) => name.startsWith('"')).forEach((symbol) => own.add(symbol));
+  let at = 0;
+  let extra;
+  for (const source of symbolSources(candidate, showing)) {
+    if (at < expected.length && source.text === expected[at].text) at += 1;
+    else if (source.names.some((name) => own.has(name))) extra ||= source;
+  }
+  const why = "A symbol in the statement, such as `≤`, `+` or `==`, may mean something else.";
+  if (at < expected.length) {
+    add("PG-LEAN-SPECDIFF-REVIEW-008", "review", `The submission does not have \`${expected[at].shown.slice(0, 100)}\` as the reference has it, or not in the same order. ${why}`);
+  } else if (extra) {
+    add("PG-LEAN-SPECDIFF-REVIEW-008", "review", `The submission adds \`${extra.shown.slice(0, 100)}\`, which is about a type, a class or a symbol of the reference. ${why}`);
+  }
+}
+
 function compareParsed(reference, candidate) {
   const expected = statementsOf(reference);
   const submitted = statementsOf(candidate);
@@ -569,11 +646,18 @@ function compareParsed(reference, candidate) {
     return { enabled: true, status: "NO_REF_THEOREM", ok: true, findings, comparisons };
   }
 
+  // Found once for each statement of the reference, so that many copies of one stay linear.
+  const lookups = new Map();
   for (const ref of expected) {
     // Every declaration with this name must match; otherwise a matching decoy could hide the real one.
-    const matches = submitted.filter((c) => c.name === ref.name || c.fullName === ref.fullName);
-    const wrong = matches.find((c) => !sameList(c.canonical, ref.canonical));
-    if (!matches.length) {
+    const key = JSON.stringify([ref.name, ref.fullName, ref.canonical, ref.endedBy, ref.endedBy === "|" ? canonicalTokens(ref.rest) : []]);
+    if (!lookups.has(key)) {
+      const matches = submitted.filter((c) => c.name === ref.name || c.fullName === ref.fullName);
+      const wrong = matches.find((c) => !sameList(c.canonical, ref.canonical));
+      lookups.set(key, { found: matches[0], wrong, unsure: !wrong && matches.some((c) => unsureEnd(ref, c)) });
+    }
+    const { found, wrong, unsure } = lookups.get(key);
+    if (!found) {
       add("PG-LEAN-SPECDIFF-001", "error", `Theorem \`${ref.name}\` from reference spec is missing or renamed in candidate submission.`);
       comparisons.push({ name: ref.name, status: "MISSING", expected: ref.signature, submitted: null, diff_summary: "Theorem missing or renamed" });
     } else if (wrong) {
@@ -581,11 +665,11 @@ function compareParsed(reference, candidate) {
       add("PG-LEAN-SPECDIFF-002", "error", `Theorem signature mutation in \`${ref.name}\`: ${diffSummary}`);
       comparisons.push({ name: ref.name, status: "MUTATED", expected: ref.signature, submitted: wrong.signature, diff_summary: diffSummary });
     } else {
-      if (matches.some((c) => unsureEnd(ref, c))) {
+      if (unsure) {
         add("PG-LEAN-SPECDIFF-REVIEW-007", "review", `Could not tell where the statement of \`${ref.name}\` ends, so the comparison may be incomplete. Compare it by hand.`);
       }
       comparisons.push({
-        name: ref.name, status: "MATCH", expected: ref.signature, submitted: matches[0].signature,
+        name: ref.name, status: "MATCH", expected: ref.signature, submitted: found.signature,
         diff_summary: "Statement text matches token for token",
       });
     }
@@ -594,29 +678,69 @@ function compareParsed(reference, candidate) {
   // Equal text only means equal statements if the surrounding definitions are equal too.
   const refDefs = reference.decls.filter((d) => DEFINITIONS.has(d.kind));
   const candDefs = candidate.decls.filter((d) => DEFINITIONS.has(d.kind));
+  const textOfDecl = (d) => `${d.kind} ${canonicalTokens(d.body).join(" ")}`;
   const candByName = new Map();
   for (const d of candDefs) {
     const name = last(d.name);
     if (!candByName.has(name)) candByName.set(name, new Set());
-    candByName.get(name).add(`${d.kind} ${canonicalTokens(d.body).join(" ")}`);
+    candByName.get(name).add(textOfDecl(d));
   }
   let changedDefinition = false;
   for (const ref of refDefs) {
     const same = candByName.get(last(ref.name));
     if (!same) {
       add("PG-LEAN-SPECDIFF-REVIEW-006", "review", `Reference definition \`${ref.name}\` is not in the submission. Confirm that whatever it resolves to is the same definition.`);
-    } else if (same.size > 1 || !same.has(`${ref.kind} ${canonicalTokens(ref.body).join(" ")}`)) {
+    } else if (same.size > 1 || !same.has(textOfDecl(ref))) {
       changedDefinition = true;
       add("PG-LEAN-SPECDIFF-003", "error", `Definition \`${ref.name}\` differs from the reference, so the theorem text can match while its meaning changed.`);
     }
   }
-  const mentioned = new Set(expected.flatMap((s) => s.header.filter(isIdent).flatMap((tok) => tok.n.split("."))));
+  const namesIn = (tokens) => tokens.filter(isIdent).flatMap((tok) => tok.n.split("."));
+  const mentioned = new Set(expected.flatMap((s) => namesIn(s.header)));
   const known = new Set(refDefs.map((d) => last(d.name)));
+  // The statement means what the declarations around it say, so the names in those count as well.
+  // (`prefix:max "⟐" => id`: in a namespace with its own `id`, `⟐` means that one.)
+  const notations = [...reference.starts].filter((k) => SYNTAX_COMMANDS.has(reference.tokens[k].v))
+    .map((k) => ({ body: reference.tokens.slice(k + 1, reference.endOf(k)) }));
+  const context = [...refDefs, ...reference.variables, ...reference.decls.filter((d) => d.kind === "instance"), ...notations];
+  const used = new Set([...mentioned, ...context.flatMap((d) => namesIn(d.body))]);
   for (const d of candDefs) {
-    if (mentioned.has(last(d.name)) && !known.has(last(d.name))) {
-      add("PG-LEAN-SPECDIFF-REVIEW-005", "review", `The submission declares \`${d.fullName}\`, a name used in the reference statement. The same text may now mean something else.`);
+    if (used.has(last(d.name)) && !known.has(last(d.name))) {
+      add("PG-LEAN-SPECDIFF-REVIEW-005", "review", `The submission declares \`${d.fullName}\`, a name used in the reference ${mentioned.has(last(d.name)) ? "statement" : "(in a definition, an instance, a notation or a `variable` line)"}. The same text may now mean something else.`);
     }
   }
+  // A declaration of any kind can make further names in its own namespace: `theorem W … where Hard …`
+  // makes `W.Hard`, and in `namespace W` the bare `Hard` of the statement, or of a definition it
+  // uses, means that one. A declaration that the reference has word for word adds nothing if the
+  // reference enters its namespace as well. If the reference also has a definition of that name,
+  // the place of the theorem decides which one is meant, and it is pointed out in any case.
+  const inReference = new Set(reference.decls.map(textOfDecl));
+  // An instance that the reference has under the same name is compared below.
+  const headerOf = (d) => canonicalTokens(d.body.slice(0, d.statement.length)).join(" ");
+  const sameInstance = new Set(reference.decls.filter((d) => d.kind === "instance").map((d) => `${d.fullName} ${headerOf(d)}`));
+  const entered = enteredNamespaces(candidate);
+  const refEntered = enteredNamespaces(reference);
+  for (const d of candidate.decls) {
+    const names = !d.name || entered.has(last(d.name)) ? membersOf(d, candidate.inside).map(last) : [];
+    if (d.name && ["instance", "alias"].includes(d.kind) && !sameInstance.has(`${d.fullName} ${headerOf(d)}`)) names.push(last(d.name));
+    const shadowing = [...new Set(names)].filter((name) => used.has(name));
+    if (!shadowing.length) continue;
+    const added = !inReference.has(textOfDecl(d)) || (entered.has(last(d.name)) && !refEntered.has(last(d.name)));
+    for (const name of shadowing) {
+      if (added || known.has(name)) {
+        add("PG-LEAN-SPECDIFF-REVIEW-005", "review", `\`${d.kind}${d.name ? ` ${d.fullName}` : ""}\` in the submission declares its own \`${name}\`, a name that the reference uses. The same text may now mean something else.`);
+      }
+    }
+  }
+  compareSymbolSources(reference, candidate, add);
+  // The same second line as in the scan: a declaration in a comment or a string is none, if Lean
+  // reads that place as this scan does.
+  const hidden = new Set();
+  declarationsInText(candidate, (name, at) => {
+    if (hidden.has(name) || !(used.has(last(name)) || expected.some((s) => s.name === name || last(s.name) === last(name)))) return;
+    hidden.add(name);
+    add("PG-LEAN-SPECDIFF-REVIEW-009", "review", `Near line ${lineAt(candidate.source, at)} a comment or a string holds a declaration of \`${name}\`, a name of the reference. It was not compared; confirm that Lean reads that place as text too.`);
+  });
   const refVariables = new Set(reference.variables.map((v) => canonicalTokens(v.body).join(" ")));
   const extra = candidate.variables.filter((v) => !refVariables.has(canonicalTokens(v.body).join(" ")));
   if (extra.length) {
@@ -657,10 +781,9 @@ function checkSyntaxCommands(parsed, add) {
   });
 }
 
-// Does `instance … : Class args` only affect types declared in this snippet?
-function instanceIsLocal(decl, ownTypes, ownClasses, variableNames) {
-  const header = decl.body.slice(0, decl.statement.length);
-  const bound = new Set(variableNames);
+// Where the `:` of `instance name {x} [y] : Class args` is in its header, and the names bound before it.
+function instanceType(header) {
+  const bound = new Set();
   let k = isIdent(header[0]) ? 1 : 0;
   if (isSym(header[k], ".") && isSym(header[k + 1], "{")) k = closeOf(header, k + 1);
   while (k < header.length && header[k].t === "sym" && BRACKETS[header[k].v]) {
@@ -668,7 +791,16 @@ function instanceIsLocal(decl, ownTypes, ownClasses, variableNames) {
     for (let j = k + 1; isIdent(header[j]); j += 1) bound.add(header[j].n);
     k = closeOf(header, k);
   }
-  if (!isSym(header[k], ":") || !isIdent(header[k + 1])) return false;
+  return { colon: isSym(header[k], ":") && isIdent(header[k + 1]) ? k : -1, bound };
+}
+
+// Does `instance … : Class args` only affect types declared in this snippet?
+function instanceIsLocal(decl, ownTypes, ownClasses, variableNames) {
+  const header = decl.body.slice(0, decl.statement.length);
+  const { colon, bound } = instanceType(header);
+  if (colon < 0) return false;
+  variableNames.forEach((name) => bound.add(name));
+  let k = colon;
   const className = header[k + 1].n;
   if (HARMLESS_CLASSES.test(className) || ownClasses.has(className)) return true;
   const args = [];
@@ -776,18 +908,28 @@ function membersOf(d, inside) {
     let j = k;
     while (isIdent(body[j])) j += 1;
     let after = j;
-    while (after < body.length && body[after].t === "sym" && BRACKETS[body[after].v]) after = closeOf(body, after);
-    if (j > k && [":", ":=", "::", "|"].some((v) => isSym(body[after], v))) names.push(...body.slice(k, all ? j : k + 1).map((t) => t.n));
+    while (after < body.length && (isIdent(body[after]) || (body[after].t === "sym" && BRACKETS[body[after].v]))) {
+      after = isIdent(body[after]) ? after + 1 : closeOf(body, after);
+    }
+    if (j > k && !BINDS_LATER.has(body[k].v) && [":", ":=", "::", "|"].some((v) => isSym(body[after], v))) names.push(...body.slice(k, all ? j : k + 1).map((t) => t.n));
   };
   let depth = 0;
   let fields = isType;
   let listed = false; // inside the part that lists fields or local definitions
-  const from = isType ? 1 : d.statement.length + (d.statement.by === "where" ? body.length : 0);
-  for (let k = from; k < body.length; k += 1) {
+  const recs = new Set(); // bracket depths at which a `let rec` was seen: more definitions can follow a comma
+  // `instance … where` gives values to fields and names nothing. Local definitions can follow in a
+  // second `where`. (After equations on one line the first `where` is that one.)
+  const header = body.slice(0, d.statement.length);
+  const fieldValues = !isType && d.statement.by === "where" && !["|", "=>"].every((v) => header.some((tok) => isSym(tok, v)));
+  // In the header of the others only `let rec` declares something: `def W : (let rec Hard := …; Nat)`.
+  const start = isType ? 1 : d.statement.length + (fieldValues ? 1 : 0);
+  for (let k = 1; k < body.length; k += 1) {
     const tok = body[k];
     if (tok.t === "sym") {
       if (BRACKETS[tok.v]) {
-        if (isType && listed && depth === 0) declared(k + 1, true);
+        // `@[inline] Hard : …` on a line of its own: the attribute comes before the name.
+        if (tok.v === "@[" && tok.nl && listed && depth === 0 && fields === isType) declared(k, isType);
+        else if (isType && listed && depth === 0) declared(k + 1, true);
         depth += 1;
       } else if (CLOSERS.has(tok.v)) depth -= 1;
       else if (isType && tok.v === "|" && depth === 0) {
@@ -797,11 +939,15 @@ function membersOf(d, inside) {
       } else if (isType && tok.v === ":=" && depth === 0 && !listed) {
         listed = true;
         declared(k + 1, true);
-      }
+      } else if (isType && tok.v === "::" && depth === 0) declared(k + 1, true);
+      else if (!isType && ((tok.v === ";" && listed && depth === 0) || (tok.v === "," && recs.has(depth)))) declared(k + 1, false);
       continue;
     }
-    if (isKeyword(tok, "rec") && isKeyword(body[k - 1], "let")) declared(k + 1, false);
-    if (depth !== 0) continue;
+    if (isKeyword(tok, "rec") && isKeyword(body[k - 1], "let")) {
+      recs.add(depth);
+      declared(k + 1, false);
+    }
+    if (depth !== 0 || k < start) continue;
     if (isKeyword(tok, "where")) {
       listed = true;
       if (!isKeyword(body[k + 1], "where")) declared(k + 1, isType);
@@ -810,15 +956,20 @@ function membersOf(d, inside) {
   return names;
 }
 
-function checkMembers(parsed, add) {
-  const { tokens, inside, decls, namespaces } = parsed;
-  // Namespaces the file enters: `namespace W`, `open W`, `export W`, or a declaration named `W.t`.
+// Namespaces the file enters: `namespace W`, `open W`, `export W`, or a declaration named `W.t`.
+function enteredNamespaces({ tokens, decls, namespaces }) {
   const entered = new Set(namespaces.flatMap((ns) => ns.name.split(".")));
   for (const d of decls) d.name.split(".").slice(0, -1).forEach((part) => entered.add(part));
   tokens.forEach((tok, k) => {
     if (!isKeyword(tok, "open") && !isKeyword(tok, "export")) return;
     for (let j = k + 1; isIdent(tokens[j]) && !isKeyword(tokens[j], "in"); j += 1) tokens[j].n.split(".").forEach((part) => entered.add(part));
   });
+  return entered;
+}
+
+function checkMembers(parsed, add) {
+  const { tokens, inside, decls } = parsed;
+  const entered = enteredNamespaces(parsed);
   const uses = new Map(); // standard name -> first and last place where it is written without a prefix
   tokens.forEach((tok, k) => {
     if (!isIdent(tok) || !STANDARD_NAMES.has(first(tok.n)) || isFieldName(tokens, k)) return;
@@ -875,6 +1026,22 @@ function isClassicalDecidable({ tokens, decls }, attribute) {
 
 // Scan a snippet. Returns findings plus the facts the public result reports.
 export function scanLeanPatterns(source) {
+  const result = scanReadings(source);
+  if (result.findings.some((f) => f.severity === "error")) return result;
+  const hidden = [...escapesInText(readingsOf(source).plain)];
+  if (hidden.length) {
+    const { source: src } = readingsOf(source).plain;
+    const list = hidden.slice(0, 5).map(([word, at]) => `\`${word}\` near line ${lineAt(src, at)}`).join(", ");
+    result.findings.push({
+      rule_id: "PG-LEAN-REVIEW-019",
+      severity: "review",
+      message: `Escape word outside the code: ${list}${hidden.length > 5 ? " and more" : ""}. This scan read the place as a comment, a string or a «name», so it checked nothing there. It is harmless if Lean reads it the same way; confirm that it does.`,
+    });
+  }
+  return result;
+}
+
+function scanReadings(source) {
   const { plain, each, split, fork, shift } = readingsOf(source);
   const first = scanTokens(plain);
   // Lean rejects text that cannot be tokenized (an open string, an escape such as `\q`), and then
@@ -884,7 +1051,7 @@ export function scanLeanPatterns(source) {
 
   // Some text has more than one reading. A cheat that any reading shows is reported, and the
   // source is never reported as clean.
-  const lineOf = (offset) => plain.source.slice(0, offset).split("\n").length;
+  const lineOf = (offset) => lineAt(plain.source, offset);
   const scans = [first, ...each.slice(1).map(scanTokens)];
   // Advice and tokenizer problems of the other readings add nothing to the findings below.
   const shown = mergeFindings(scans.map((scan, k) =>
@@ -901,7 +1068,7 @@ export function scanLeanPatterns(source) {
     findings.push({
       rule_id: "PG-LEAN-REVIEW-017",
       severity: "review",
-      message: `Ambiguous token boundary — verify with Lean: near line ${lineOf(fork)} a quote, a raw string or a comment marker comes directly after a symbol, or inside the name that follows one, and this scan cannot tell where Lean ends the token before it (\`⁻¹'\`, \`#'\` and \`~m\` are tokens in some files and not in others). It scanned both readings; Lean may use a mix of them.`,
+      message: `Ambiguous token boundary — verify with Lean: near line ${lineOf(fork)} a quote, a raw string, a comment marker or a number with letters or \`_\` in it comes directly after a symbol, or a quote is inside the name that follows one, and this scan cannot tell where Lean ends the token (\`⁻¹'\`, \`#'\` and \`~m\` are tokens in some files and not in others). It scanned both readings; Lean may use a mix of them.`,
     });
   }
   findings.push(...shown.slice(first.findings.length));
@@ -936,6 +1103,115 @@ export function scanLeanPatterns(source) {
     theorems,
   };
 }
+
+// ---- The second line ----
+//
+// Every serious evasion found so far had one shape: the tokenizer took code for text. A quote, a
+// number or a symbol ended elsewhere than in Lean, and the `sorry` after it lay inside what this
+// scan read as a string or a comment. The rules above cannot see that; they trust the tokenizer.
+// These checks do not. They search the raw source for the words and commands that the rules report,
+// and point out each one that the scan did not read as code. So a clean result also means that no
+// such word is hidden in a place that was not checked, wherever Lean really ends its tokens.
+// The price is that a comment that only mentions `sorry` needs a look.
+
+const RAW_WORDS = new Set([
+  "sorry", "admit", "axiom", "unsafe", "implemented_by", "extern", "skipKernelTC", "csimp", "macro_inline", "default_instance", "DecideConfig",
+  "interpolatedStr", "rw_search", "polyrith", "slim_check", "impossible", "#exit", "#eval!", "#guard_msgs",
+  ...SORRY_CONSTANTS, ...NATIVE_CONSTANTS, ...NATIVE_TACTICS, ...UNSAFE_CONSTANTS, ...SORRY_OPTIONS,
+  ...[...SYNTAX_COMMANDS, ...RUN_COMMANDS, ...SEARCH_TACTICS].filter((word) => /[_?\d]|^infix./.test(word)),
+]);
+const RAW_NAME = /^add(?:Decl|AndCompile)/;
+// A number ends before a letter that cannot belong to it: `5sorry` is `5` and `sorry`.
+const LEADING_NUMBER = /^(?:0[xX][0-9a-fA-F_]*[0-9a-f_]|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:[eE][0-9][0-9_]*)?)/;
+const RAW_RUN = /[#+]?[\p{L}\p{N}_!?]+/gu;
+
+// Commands and options whose name is also an ordinary word: these count in the form of a command,
+// up to its `:=`, `=>` or the like. The form can go on in a line that starts with a binder or a colon,
+// and after a line that ends in a colon or a comma, but not past a `-/` or `»`. ("-- by this instance" and
+// then a theorem is none.)
+const FORM = /(?:(?!-\/)[^`».\n]|\.(?!\s)|\n(?=[ \t]*(?:[:({[⦃"]|[\p{L}_]+[ \t]*[:({[]))|(?<=[:,][ \t]*)\n){0,300}?/.source;
+const form = (words, end) => new RegExp(`(?<![\\p{L}\\p{N}_.])(?:${words})(?![\\p{L}\\p{N}_])(?=${FORM}(?:${end}))`, "gu");
+const RAW_FORMS = [
+  form("macro|syntax|elab|notation|infix|prefix|postfix", '=>|"[^"\\n]*"\\s*:'),
+  form("instance", ":=|(?<![\\p{L}_])where(?![\\p{L}_])"),
+  form("(?:builtin_)?initialize", "<-|←|register\\p{Lu}"),
+  /(?<![\p{L}\p{N}_.])(?:builtin_|cbv_)?d?simproc(?:_decl)?(?=\s*(?:\[[^\]]{0,99}\]\s*)?[↓↑]?\s*[\p{L}_«][^\s(]*\s*\()/gu,
+  /(?<=(?:^|[·;]|(?<![\p{L}_])by)[ \t]*)stop(?=[ \t]*(?:$|-\/|--|\/-|[;)"»]))/gmu,
+  /(?<![\p{L}\p{N}_.])set_option\s+(?!warn\.sorry)([\p{L}\p{N}_.«»]+)/gu,
+  /(?<![\p{L}\p{N}_.])set_option\s+warn\.sorry/gu,
+  /(?<![\p{L}\p{N}_.])native(?=»?\s*:=)/gu,
+];
+
+// What follows the last digit, superscript or hexadecimal number that a lowercase letter comes
+// after: the `axiom` of `x⁻¹axiom`, `1.E5axiom` and `0x1Faxiom`. One pass, so long runs stay linear.
+function afterNumber(word) {
+  let cut = 0;
+  let digits = false; // the run of hexadecimal digits so far has a decimal one
+  let ended = false; // a number can end before this character
+  let at = 0;
+  for (const c of word) {
+    if (ended && /\p{Ll}/u.test(c)) cut = at;
+    digits = /[0-9A-F]/.test(c) && (digits || /[0-9]/.test(c));
+    ended = /[\p{N}\p{Lm}]/u.test(c) || (digits && /[A-F]/.test(c));
+    at += c.length;
+  }
+  return word.slice(cut);
+}
+
+// Offsets of the source that this reading takes for text: comments, strings and characters.
+function textRanges({ tokens, comments }) {
+  return [...comments, ...tokens.filter((tok) => tok.t === "str" || tok.t === "char").map((tok) => [tok.s, tok.e])].sort((a, b) => a[0] - b[0]);
+}
+
+// Calls `visit` for the places of `offsets` (ascending) that lie in one of `ranges` (ascending).
+function within(ranges, places, visit) {
+  let k = 0;
+  for (const place of places) {
+    while (k < ranges.length && ranges[k][1] <= place.at) k += 1;
+    if (k < ranges.length && ranges[k][0] <= place.at) visit(place);
+  }
+}
+
+// Words and commands that the rules report, but that stand where this scan read no code.
+function escapesInText(lexed) {
+  const { source: src, tokens } = lexed;
+  const ranges = textRanges(lexed);
+  // Inside a «name» as well, unless the word is the whole name.
+  for (const tok of tokens) if (tok.q) ranges.push([tok.s, tok.e]);
+  ranges.sort((a, b) => a[0] - b[0]);
+  const names = new Set(tokens.filter((tok) => tok.q).map((tok) => tok.s));
+  for (const tok of tokens) if (tok.t === "id") for (let at = tok.v.indexOf("«"); at >= 0; at = tok.v.indexOf("«", at + 1)) names.add(tok.s + at);
+  const places = [];
+  for (const m of src.matchAll(RAW_RUN)) {
+    const plain = m[0].replace(/^\+/, "");
+    const bare = plain.replace(LEADING_NUMBER, "") || plain;
+    const tail = afterNumber(plain);
+    const word = [m[0], plain, bare, tail].find((w) => w === "+native" || RAW_WORDS.has(w) || RAW_NAME.test(w));
+    if (!word || src[m.index + m[0].length] === "'") continue; // `sorry'` is a name
+    const at = m.index + m[0].length - word.length;
+    if (src[at - 1] === "«" && src[at + word.length] === "»" && names.has(at - 1)) continue;
+    places.push({ at, word });
+  }
+  for (const form of RAW_FORMS) {
+    for (const m of src.matchAll(form)) {
+      if (m[1] === undefined || !ALLOWED_OPTIONS.test(m[1])) places.push({ at: m.index, word: m[0].replace(/\s+/g, " ") });
+    }
+  }
+  places.sort((a, b) => a.at - b.at);
+  const found = new Map(); // word -> its first place
+  within(ranges, places, ({ at, word }) => found.has(word) || found.set(word, at));
+  return found;
+}
+
+// Declarations that stand where this scan read no code: `visit(name, offset)`. After the name comes
+// a binder, a type or a value, perhaps after further names; "by theorem T" declares nothing.
+const RAW_DECLARATION = /(?<![\p{L}\p{N}_.])(?:theorem|lemma|def|abbrev|structure|inductive|coinductive|class|instance|opaque|alias)(?:\s|\/-(?:(?!-\/)[^]){0,300}-\/)+([\p{L}_«][^\s:({[⦃]*)(?=(?:\s+[\p{L}_][^\s:({[⦃]*){0,8}\s*(?:[:({[⦃|]|$))/gu;
+function declarationsInText(lexed, visit) {
+  const places = Array.from(lexed.source.matchAll(RAW_DECLARATION), (m) => ({ at: m.index, name: m[1].replace(/[«»]/g, "") }));
+  within(textRanges(lexed), places, ({ at, name }) => visit(name, at));
+}
+
+const lineAt = (source, offset) => source.slice(0, offset).split("\n").length;
 
 // Characters that are not drawn, in the list the gate has always used.
 const HIDDEN_CHARACTER = /[\u00AD\u061C\u202A-\u202E\u2060-\u2064\u2066-\u2069\u200B-\u200F\uFEFF\u{E0000}-\u{E007F}]/gu;

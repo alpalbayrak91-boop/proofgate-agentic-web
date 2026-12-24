@@ -1,0 +1,323 @@
+{
+ "lean_version": "4.37.1",
+ "words": {
+  "#eval": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Elab/BuiltinEvalCommand.lean:elabEval"
+   ]
+  },
+  "#eval!": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Elab/BuiltinEvalCommand.lean:elabEvalBang"
+   ]
+  },
+  "#guard": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Guard.lean:evalGuardCmd"
+   ]
+  },
+  "admit": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Init/Grind/Interactive.lean:macro \"admit\" : grind => `(grind| sorry)",
+    "Init/Tactics.lean:macro \"admit\" : tactic => `(tactic| sorry)"
+   ]
+  },
+  "all_goals": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/BuiltinTactic.lean:evalAllGoals",
+    "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:evalAllGoals"
+   ]
+  },
+  "apply?": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/LibrarySearch.lean:evalApply"
+   ]
+  },
+  "axiom": {
+   "classes": [
+    "axiom"
+   ],
+   "from": [
+    "Lean/Elab/Declaration.lean:elabAxiom"
+   ]
+  },
+  "by_elab": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Elab/BuiltinNotation.lean:elabRunElab"
+   ]
+  },
+  "cases": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:evalCases",
+    "Lean/Elab/Tactic/Induction.lean:evalCases"
+   ]
+  },
+  "cutsat": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/Main.lean:evalCutsat"
+   ]
+  },
+  "decide": {
+   "classes": [
+    "axiom"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Decide.lean:evalDecide"
+   ]
+  },
+  "exact?": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/LibrarySearch.lean:elabExact?Term",
+    "Lean/Elab/Tactic/LibrarySearch.lean:evalExact"
+   ]
+  },
+  "fun_cases": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Induction.lean:evalFunCases"
+   ]
+  },
+  "fun_induction": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Induction.lean:evalFunInduction"
+   ]
+  },
+  "grind": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/Main.lean:evalGrind"
+   ]
+  },
+  "grind?": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/Main.lean:evalGrindTrace"
+   ]
+  },
+  "grind_linarith": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/Main.lean:evalLinarith"
+   ]
+  },
+  "grind_order": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/Main.lean:evalOrder"
+   ]
+  },
+  "grind_pattern": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/Main.lean:elabGrindPattern"
+   ]
+  },
+  "grobner": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/Main.lean:evalGrobner"
+   ]
+  },
+  "impossible": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Impossible.lean:evalImpossible"
+   ]
+  },
+  "include_str": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Elab/BuiltinTerm.lean:elabIncludeStr"
+   ]
+  },
+  "induction": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Induction.lean:evalInduction"
+   ]
+  },
+  "lia": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/Main.lean:evalLia"
+   ]
+  },
+  "native_decide": {
+   "classes": [
+    "axiom"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Decide.lean:evalNativeDecide"
+   ]
+  },
+  "omega": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Omega/Frontend.lean:evalOmega"
+   ]
+  },
+  "run_cmd": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Elab/BuiltinEvalCommand.lean:elabRunCmd"
+   ]
+  },
+  "run_elab": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Elab/BuiltinEvalCommand.lean:elabRunElab"
+   ]
+  },
+  "run_meta": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Elab/BuiltinEvalCommand.lean:elabRunMeta"
+   ]
+  },
+  "run_tac": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/BuiltinTactic.lean:evalRunTac"
+   ]
+  },
+  "sorry": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Init/Tactics.lean:macro \"sorry\" : tactic => `(tactic| exact sorry)",
+    "Lean/Elab/BuiltinNotation.lean:elabSorry",
+    "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:evalSorry"
+   ]
+  },
+  "stop": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Init/Tactics.lean:macro \"stop\" tacticSeq : tactic => `(tactic| repeat sorry)"
+   ]
+  },
+  "suggestions": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/LibrarySuggestions/Basic.lean:evalSuggestions"
+   ]
+  },
+  "sym": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Grind/Main.lean:evalSym"
+   ]
+  },
+  "test_extern": {
+   "classes": [
+    "run"
+   ],
+   "from": [
+    "Lean/Util/TestExtern.lean:elabTestExtern"
+   ]
+  },
+  "try?": {
+   "classes": [
+    "run",
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Tactic/Try.lean:evalTryTrace",
+    "Lean/Elab/Tactic/Try.lean:evalTryTraceWith"
+   ]
+  },
+  "unsafe": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/Extra.lean:elabDefaultOrNonempty"
+   ]
+  },
+  "with": {
+   "classes": [
+    "sorry"
+   ],
+   "from": [
+    "Lean/Elab/StructInst.lean:elabStructInst"
+   ]
+  }
+ },
+ "unmapped": [
+  "Lean/Elab/BuiltinNotation.lean:elabAnonymousCtor [anonymousCtor]",
+  "Lean/Elab/Declaration.lean:elabDeclaration [declaration]",
+  "Lean/Elab/StructInst.lean:elabStructInstDefault [structInstDefault]",
+  "Lean/Elab/Tactic/Try.lean:evalSuggestChainTac [tactic_]"
+ ]
+}

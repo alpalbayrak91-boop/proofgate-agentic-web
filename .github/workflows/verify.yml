@@ -17,5 +17,18 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Check out the sources of Lean for the derived word list
+        uses: actions/checkout@v4
+        with:
+          repository: leanprover/lean4
+          ref: v4.37.1
+          path: .lean4
+          sparse-checkout: |
+            src/Init
+            src/Std
+            src/Lean
+
       - name: Run unit, action, bridge, and RFC 6962 Merkle tests
         run: node --test tests/*.mjs
+        env:
+          LEAN_SRC: ${{ github.workspace }}/.lean4/src

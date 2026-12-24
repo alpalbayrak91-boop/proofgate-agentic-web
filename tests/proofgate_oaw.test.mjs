@@ -69,10 +69,10 @@ test("data/receipts.json has valid RFC 6962 Merkle root and inclusion proofs", (
   }
 });
 
-test("static Lean 4 gate catches escapes and ignores comments", () => {
+test("static Lean 4 gate catches escapes and does not take comments for code", () => {
   const clean = `set_option autoImplicit false
--- sorry in comment must be ignored
-/- admit in block comment /- nested sorry -/ -/
+-- a comment is not code
+/- a block comment /- a nested one -/ -/
 theorem t (n : Nat) : n + 0 = n := Nat.add_zero n
 #print axioms t`;
   const rClean = verifyLeanSnippetStatic(clean, "clean.lean");
@@ -80,6 +80,13 @@ theorem t (n : Nat) : n + 0 = n := Nat.add_zero n
   assert.equal(rClean.verdict, "PASS");
   assert.equal(rClean.has_sorry, false);
   assert.equal(rClean.error_count, 0);
+
+  // An escape word in a comment is no escape, but it has to be looked at (PG-LEAN-REVIEW-019).
+  const rMention = verifyLeanSnippetStatic(clean.replace("a comment is", "sorry in a comment is").replace("a nested one", "nested admit"), "mention.lean");
+  assert.equal(rMention.verdict, "WARN");
+  assert.equal(rMention.primary_code, "PG-LEAN-REVIEW-019");
+  assert.equal(rMention.has_sorry, false);
+  assert.equal(rMention.error_count, 0);
 
   const rSorry = verifyLeanSnippetStatic("theorem bad : 1 = 2 := by sorry", "bad.lean");
   assert.equal(rSorry.verdict, "BLOCK");
