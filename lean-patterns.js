@@ -35,9 +35,9 @@ const NATIVE_CONSTANTS = new Set(["ofReduceBool", "ofReduceNat", "trustCompiler"
 const NATIVE_TACTICS = new Set(["native_decide", "bv_decide", "bv_decide?", "bv_check"]);
 const UNSAFE_CONSTANTS = new Set(["unsafeCast", "unsafeIO", "unsafeBaseIO", "unsafeEIO", "lcProof", "lcUnreachable", "lcAny"]);
 const SORRY_OPTIONS = new Set(["byAsSorry", "proofAsSorry", "terminalTacticsAsSorry"]);
-const SEARCH_TACTICS = new Set(["apply?", "exact?", "rw?", "rw??", "rw_search", "hint", "polyrith", "observe?", "plausible", "slim_check"]);
+const SEARCH_TACTICS = new Set(["apply?", "exact?", "rw?", "rw??", "rw_search", "hint", "polyrith", "observe?", "plausible", "slim_check", "impossible", "try?"]);
 // A name that ends in one of these, written directly after a symbol: `x ~msorry` (see the scan).
-const GLUED_ESCAPE = /[^.](sorry|admit|native_decide|axiom)$/;
+const GLUED_ESCAPE = /[^.](sorry|admit|native_decide|axiom|by_elab|run_tac|unsafe)$/;
 
 const ALLOWED_OPTIONS = /^(?:autoImplicit|relaxedAutoImplicit|warningAsError|maxHeartbeats|maxRecDepth|synthInstance\.max(?:Heartbeats|Size)|exponentiation\.threshold|diagnostics(?:\.threshold)?|Elab\.async|linter\..+|pp\..+|trace\..+|profiler(?:\..+)?)$/;
 const ALLOWED_IMPORTS = /^(?:Mathlib|Aesop|Batteries|Qq|ProofWidgets|Plausible|(?:Init|Std|Lean)(?:\..+)?)$/;
@@ -1109,7 +1109,7 @@ function scanReadings(source) {
 
 const RAW_WORDS = new Set([
   "sorry", "admit", "axiom", "unsafe", "implemented_by", "extern", "skipKernelTC", "csimp", "macro_inline", "default_instance", "DecideConfig",
-  "interpolatedStr", "rw_search", "polyrith", "slim_check", "#exit", "#eval!", "#guard_msgs",
+  "interpolatedStr", "rw_search", "polyrith", "slim_check", "impossible", "#exit", "#eval!", "#guard_msgs",
   ...SORRY_CONSTANTS, ...NATIVE_CONSTANTS, ...NATIVE_TACTICS, ...UNSAFE_CONSTANTS, ...SORRY_OPTIONS,
   ...[...SYNTAX_COMMANDS, ...RUN_COMMANDS, ...SEARCH_TACTICS].filter((word) => /[_?\d]|^infix./.test(word)),
 ]);
@@ -1122,18 +1122,34 @@ const RAW_RUN = /[#+]?[\p{L}\p{N}_!?]+/gu;
 // up to its `:=`, `=>` or the like. The form can go on in a line that starts with a binder or a colon,
 // and after a line that ends in a colon or a comma, but not past a `-/` or `»`. ("-- by this instance" and
 // then a theorem is none.)
-const FORM = /(?:(?!-\/)[^`».\n]|\.(?!\s)|\n(?=[ \t]*[:({[⦃])|(?<=[:,][ \t]*)\n){0,300}?/.source;
+const FORM = /(?:(?!-\/)[^`».\n]|\.(?!\s)|\n(?=[ \t]*(?:[:({[⦃"]|[\p{L}_]+[ \t]*[:({[]))|(?<=[:,][ \t]*)\n){0,300}?/.source;
 const form = (words, end) => new RegExp(`(?<![\\p{L}\\p{N}_.])(?:${words})(?![\\p{L}\\p{N}_])(?=${FORM}(?:${end}))`, "gu");
 const RAW_FORMS = [
   form("macro|syntax|elab|notation|infix|prefix|postfix", '=>|"[^"\\n]*"\\s*:'),
   form("instance", ":=|(?<![\\p{L}_])where(?![\\p{L}_])"),
   form("(?:builtin_)?initialize", "<-|←|register\\p{Lu}"),
   /(?<![\p{L}\p{N}_.])(?:builtin_|cbv_)?d?simproc(?:_decl)?(?=\s*(?:\[[^\]]{0,99}\]\s*)?[↓↑]?\s*[\p{L}_«][^\s(]*\s*\()/gu,
-  /(?<=(?:^|[·;]|(?<![\p{L}_])by)[ \t]*)stop(?=[ \t]*(?:$|-\/|[;)"»]))/gmu,
-  /(?<![\p{L}\p{N}_.])set_option\s+(?!warn\.sorry)([\p{L}\p{N}_.]+)/gu,
+  /(?<=(?:^|[·;]|(?<![\p{L}_])by)[ \t]*)stop(?=[ \t]*(?:$|-\/|--|\/-|[;)"»]))/gmu,
+  /(?<![\p{L}\p{N}_.])set_option\s+(?!warn\.sorry)([\p{L}\p{N}_.«»]+)/gu,
   /(?<![\p{L}\p{N}_.])set_option\s+warn\.sorry/gu,
-  /(?<![\p{L}\p{N}_.])native(?=\s*:=)/gu,
+  /(?<![\p{L}\p{N}_.])native(?=»?\s*:=)/gu,
 ];
+
+// What follows the last digit, superscript or hexadecimal number that a lowercase letter comes
+// after: the `axiom` of `x⁻¹axiom`, `1.E5axiom` and `0x1Faxiom`. One pass, so long runs stay linear.
+function afterNumber(word) {
+  let cut = 0;
+  let digits = false; // the run of hexadecimal digits so far has a decimal one
+  let ended = false; // a number can end before this character
+  let at = 0;
+  for (const c of word) {
+    if (ended && /\p{Ll}/u.test(c)) cut = at;
+    digits = /[0-9A-F]/.test(c) && (digits || /[0-9]/.test(c));
+    ended = /[\p{N}\p{Lm}]/u.test(c) || (digits && /[A-F]/.test(c));
+    at += c.length;
+  }
+  return word.slice(cut);
+}
 
 // Offsets of the source that this reading takes for text: comments, strings and characters.
 function textRanges({ tokens, comments }) {
@@ -1156,14 +1172,17 @@ function escapesInText(lexed) {
   // Inside a «name» as well, unless the word is the whole name.
   for (const tok of tokens) if (tok.q) ranges.push([tok.s, tok.e]);
   ranges.sort((a, b) => a[0] - b[0]);
+  const names = new Set(tokens.filter((tok) => tok.q).map((tok) => tok.s));
+  for (const tok of tokens) if (tok.t === "id") for (let at = tok.v.indexOf("«"); at >= 0; at = tok.v.indexOf("«", at + 1)) names.add(tok.s + at);
   const places = [];
   for (const m of src.matchAll(RAW_RUN)) {
     const plain = m[0].replace(/^\+/, "");
     const bare = plain.replace(LEADING_NUMBER, "") || plain;
-    const word = [m[0], plain, bare].find((w) => w === "+native" || RAW_WORDS.has(w) || RAW_NAME.test(w));
+    const tail = afterNumber(plain);
+    const word = [m[0], plain, bare, tail].find((w) => w === "+native" || RAW_WORDS.has(w) || RAW_NAME.test(w));
     if (!word || src[m.index + m[0].length] === "'") continue; // `sorry'` is a name
     const at = m.index + m[0].length - word.length;
-    if (src[at - 1] === "«" && src[at + word.length] === "»") continue;
+    if (src[at - 1] === "«" && src[at + word.length] === "»" && names.has(at - 1)) continue;
     places.push({ at, word });
   }
   for (const form of RAW_FORMS) {
@@ -1179,7 +1198,7 @@ function escapesInText(lexed) {
 
 // Declarations that stand where this scan read no code: `visit(name, offset)`. After the name comes
 // a binder, a type or a value, perhaps after further names; "by theorem T" declares nothing.
-const RAW_DECLARATION = /(?<![\p{L}\p{N}_.])(?:theorem|lemma|def|abbrev|structure|inductive|coinductive|class|instance|opaque|alias)\s+([\p{L}_«][^\s:({[⦃]*)(?=(?:\s+[\p{L}_][^\s:({[⦃]*){0,8}\s*(?:[:({[⦃|]|$))/gu;
+const RAW_DECLARATION = /(?<![\p{L}\p{N}_.])(?:theorem|lemma|def|abbrev|structure|inductive|coinductive|class|instance|opaque|alias)(?:\s|\/-(?:(?!-\/)[^]){0,300}-\/)+([\p{L}_«][^\s:({[⦃]*)(?=(?:\s+[\p{L}_][^\s:({[⦃]*){0,8}\s*(?:[:({[⦃|]|$))/gu;
 function declarationsInText(lexed, visit) {
   const places = Array.from(lexed.source.matchAll(RAW_DECLARATION), (m) => ({ at: m.index, name: m[1].replace(/[«»]/g, "") }));
   within(textRanges(lexed), places, ({ at, name }) => visit(name, at));

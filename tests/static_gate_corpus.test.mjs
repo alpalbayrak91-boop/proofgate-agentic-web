@@ -144,6 +144,9 @@ limited("a name whose string never comes", "throwErrorAt r m\n", "", "import Lea
 limited("cheat words inside strings after an ambiguous one", '"sorry" ', "", 'def a := "{"\n');
 limited("field access with a string", 'x |>.s! "{" ');
 limited("syntax commands", "infix:50 \" ⊕ \" => f\n");
+limited("digits in a comment", "0", "", "-- ");
+limited("hex digits in a comment", "0A", "", "-- ");
+limited("declaration words before comments that never close", "def /- ", "theorem t : 1 = 1", "-- ");
 limited("ordinary code", "theorem foo (a b : Nat) (h : a ≤ b) : a + 0 ≤ b := by\n  simpa using h\n\n", true);
 
 const level = (code, reference = "") => verifyLeanSnippetStatic(code, "a.lean", reference).pattern_verdict;
@@ -1142,4 +1145,20 @@ test("no quadratic blow-up in round 5: 50,000 characters stay under five seconds
     const { user, system } = process.cpuUsage(start);
     assert.ok((user + system) / 1e6 < 5, `${JSON.stringify(shape.slice(0, 40))} took ${(user + system) / 1e6} s of CPU`);
   }
+});
+
+// ---- The second line after the fifth verification ----
+
+// The samples verify5_p* are also caught because `~mhtml%` is now reported, so they do not show
+// that the second line reads these spellings. A raw string shows it: there only the second line looks.
+test("the second line reads quoted, glued and split spellings of the escape words", () => {
+  const mentions = [
+    "«sorryAx»", "@[«implemented_by» f]", "decide («native» := true)", "set_option «debug».«skipKernelTC» true",
+    "x⁻¹axiom h : P", "1.E5axiom h : P", "0x1Fmacro_rules | a => b", "\nstop -- done", "instance\n  h : OfNat Nat 2 := v",
+    "notation\n  \"Nat\" => Fin 1", "infix:50\n  \" = \" => f", "impossible by decide",
+  ];
+  for (const text of mentions) assert.equal(reasons(`def s := r#"${text}\n"#\ntheorem t : 1 = 1 := rfl`), MENTIONED, text);
+  const res = verifyLeanSnippetStatic("/- def /- -/ Hard (n : Nat) : Prop := True -/\ntheorem t : Hard 5 := h", "a.lean",
+    "def Hard (n : Nat) : Prop := n = 0\ntheorem t : Hard 5");
+  assert.ok(res.findings.some((f) => f.rule_id === "PG-LEAN-SPECDIFF-REVIEW-009"));
 });

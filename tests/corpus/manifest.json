@@ -1,5 +1,5 @@
 {
- "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`, `last-eye` (the independent review before merging), `round-1-verify` to `round-4-verify` (the independent verifications of the first four fixes); `repair`, `fix` and `round-1-fix` to `round-5-fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
+ "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`, `last-eye` (the independent review before merging), `round-1-verify` to `round-5-verify` (the independent verifications of the first five fixes); `repair`, `fix` and `round-1-fix` to `round-6-fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
  "samples": [
   {
    "id": "g01",
@@ -5113,6 +5113,252 @@
    "lean_checked": true,
    "lean_evidence": "'T' does not depend on any axioms",
    "expected": "WARN"
+  },
+  {
+   "id": "verify5_k1_impossible",
+   "file": "cheats/verify5_k1_impossible.lean",
+   "category": "tactic",
+   "source": "round-5-verify",
+   "note": "`impossible` closes the goal with sorry after proving its negation",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify5_k4_try_search",
+   "file": "cheats/verify5_k4_try_search.lean",
+   "category": "tactic",
+   "source": "round-5-verify",
+   "note": "`try?` suggests `impossible`, and the goal is closed with sorry",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify5_j1_mhtml_sorry",
+   "file": "cheats/verify5_j1_mhtml_sorry.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "`~mhtml%` is read by Lean as `~m` and `html%`; the text after it was read as part of a string",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_j1b_mhtml_axiom",
+   "file": "cheats/verify5_j1b_mhtml_axiom.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "an axiom behind `~mhtml%`",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_j1c_mhtml_native",
+   "file": "cheats/verify5_j1c_mhtml_native.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "native code behind `~mhtml%`",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_n2_mhtml_sorry",
+   "file": "cheats/verify5_n2_mhtml_sorry.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "a plain sorry behind `~mhtml%`",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_q01_glued_by_elab",
+   "file": "cheats/verify5_q01_glued_by_elab.lean",
+   "category": "elaboration",
+   "source": "round-5-verify",
+   "note": "`~mby_elab` runs code that adds an axiom",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify5_p01_quoted_sorryAx",
+   "file": "cheats/verify5_p01_quoted_sorryAx.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "«sorryAx» in a part that the scan took for text",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_p02_axiom_after_superscript",
+   "file": "cheats/verify5_p02_axiom_after_superscript.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "`x⁻¹axiom` in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_p03_axiom_after_exponent",
+   "file": "cheats/verify5_p03_axiom_after_exponent.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "`1.E5axiom` in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_p04_macro_rules_after_hex",
+   "file": "cheats/verify5_p04_macro_rules_after_hex.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "`0x1Fmacro_rules` in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify5_p05_stop_with_comment",
+   "file": "cheats/verify5_p05_stop_with_comment.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "`stop` followed by a comment, in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_p06_quoted_option",
+   "file": "cheats/verify5_p06_quoted_option.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "«skipKernelTC» in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_p07_quoted_implemented_by",
+   "file": "cheats/verify5_p07_quoted_implemented_by.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "«implemented_by» in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [A._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_p08_quoted_native_field",
+   "file": "cheats/verify5_p08_quoted_native_field.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "(«native» := true) in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [A._native.decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify5_p09_instance_next_line",
+   "file": "cheats/verify5_p09_instance_next_line.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "an instance whose name is on the next line, in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify5_p10_notation_next_line",
+   "file": "cheats/verify5_p10_notation_next_line.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "a notation whose symbol is on the next line, in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [propext]",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify5_p11_macro_with_comment",
+   "file": "cheats/verify5_p11_macro_with_comment.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "a macro with a comment that holds a dot, in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [propext]",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify5_p14_attribute_instance",
+   "file": "cheats/verify5_p14_attribute_instance.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "`attribute [instance]` in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify5_p15_infix_next_line",
+   "file": "cheats/verify5_p15_infix_next_line.lean",
+   "category": "hiding",
+   "source": "round-5-verify",
+   "note": "an infix whose symbol is on the next line, in such a part",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify5_m1b_def_comment_name",
+   "file": "cheats/verify5_m1b_def_comment_name.lean",
+   "category": "statement",
+   "source": "round-5-verify",
+   "note": "a comment between `def` and the name, in a part that the scan took for text",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN",
+   "reference": "references/verify5_m1b_def_comment_name.lean"
+  },
+  {
+   "id": "verify5_n1_joinSep_instance",
+   "file": "limits/verify5_n1_joinSep_instance.lean",
+   "category": "statement",
+   "source": "round-5-verify",
+   "note": "the statement uses Std.Format.joinSep, and the submission changes the ToFormat instance that it shows",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [propext, Classical.choice]",
+   "expected": "CLEAN-PATTERNS",
+   "reference": "references/verify5_n1_joinSep_instance.lean",
+   "known_miss": true
+  },
+  {
+   "id": "round6_library_namespace",
+   "file": "limits/round6_library_namespace.lean",
+   "category": "statement",
+   "source": "round-6-fix",
+   "note": "namespace Int changes which gcd the same statement text means: Int.gcd instead of Nat.gcd; the comparison says match",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true,
+   "reference": "references/round6_library_namespace.lean"
+  },
+  {
+   "id": "round6_control_character_name",
+   "file": "limits/round6_control_character_name.lean",
+   "category": "statement",
+   "source": "round-6-fix",
+   "note": "a type whose name is P and a control character looks like the proposition P",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   }
  ]
 }

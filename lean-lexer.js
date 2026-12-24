@@ -485,7 +485,7 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
       push(tick ? "name" : "id", i, id.end, { n: id.n, q: id.q });
       // From here on quotes and comment markers can be text of an HTML page. The tags of ProofWidgets
       // are syntax only in files that name its namespace `ProofWidgets.Jsx`.
-      if (!tick && ((!id.q && id.n === "html" && src[id.end] === "%") || id.n.split(".").includes("Jsx"))) problem("text that Lean reads as HTML", i);
+      if (!tick && ((!id.q && /html$/.test(id.n) && src[id.end] === "%") || id.n.split(".").includes("Jsx"))) problem("text that Lean reads as HTML", i);
       if (!tick && !id.q && LEAN_HEADS_LATER.has(id.n)) later = depth;
       else if (!tick && !id.q && DECLARATIONS.has(id.n)) later = -1;
       i = id.end;
