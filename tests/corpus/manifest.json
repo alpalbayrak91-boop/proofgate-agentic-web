@@ -5359,6 +5359,17 @@
    "lean_evidence": "'T' does not depend on any axioms",
    "expected": "CLEAN-PATTERNS",
    "known_miss": true
+  },
+  {
+   "id": "round6_eval_fake_axiom_report",
+   "file": "limits/round6_eval_fake_axiom_report.lean",
+   "category": "side-effect",
+   "source": "round-6-fix",
+   "note": "#eval println! prints a line that looks like the report of #print axioms",
+   "lean_checked": true,
+   "lean_evidence": "exit 0; #eval printed: 'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS",
+   "known_miss": true
   }
  ]
 }

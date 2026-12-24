@@ -1162,3 +1162,17 @@ test("the second line reads quoted, glued and split spellings of the escape word
     "def Hard (n : Nat) : Prop := n = 0\ntheorem t : Hard 5");
   assert.ok(res.findings.some((f) => f.rule_id === "PG-LEAN-SPECDIFF-REVIEW-009"));
 });
+
+// ---- One name declared many times, with the same text as the reference ----
+
+test("many copies of one theorem, compared with themselves: under three seconds of CPU", () => {
+  // Each theorem of the reference used to search all theorems of the submission again.
+  for (const shape of ["lemma T\n", "lemma T:=\n", "theorem T "]) {
+    const code = shape.repeat(Math.floor(50000 / shape.length));
+    const start = process.cpuUsage();
+    const res = verifyLeanSnippetStatic(code, "big.lean", code);
+    const { user, system } = process.cpuUsage(start);
+    assert.equal(res.spec_diff_status, "MATCH");
+    assert.ok((user + system) / 1e6 < 3, `${JSON.stringify(shape)} took ${(user + system) / 1e6} s of CPU`);
+  }
+});

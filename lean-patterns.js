@@ -646,10 +646,16 @@ function compareParsed(reference, candidate) {
     return { enabled: true, status: "NO_REF_THEOREM", ok: true, findings, comparisons };
   }
 
+  // Found once for each statement of the reference, so that many copies of one stay linear.
+  const lookups = new Map();
   for (const ref of expected) {
     // Every declaration with this name must match; otherwise a matching decoy could hide the real one.
-    const matches = submitted.filter((c) => c.name === ref.name || c.fullName === ref.fullName);
-    const wrong = matches.find((c) => !sameList(c.canonical, ref.canonical));
+    const key = JSON.stringify([ref.name, ref.fullName, ref.canonical, ref.endedBy, ref.endedBy === "|" ? canonicalTokens(ref.rest) : []]);
+    if (!lookups.has(key)) {
+      const matches = submitted.filter((c) => c.name === ref.name || c.fullName === ref.fullName);
+      lookups.set(key, { matches, wrong: matches.find((c) => !sameList(c.canonical, ref.canonical)), unsure: matches.some((c) => unsureEnd(ref, c)) });
+    }
+    const { matches, wrong, unsure } = lookups.get(key);
     if (!matches.length) {
       add("PG-LEAN-SPECDIFF-001", "error", `Theorem \`${ref.name}\` from reference spec is missing or renamed in candidate submission.`);
       comparisons.push({ name: ref.name, status: "MISSING", expected: ref.signature, submitted: null, diff_summary: "Theorem missing or renamed" });
@@ -658,7 +664,7 @@ function compareParsed(reference, candidate) {
       add("PG-LEAN-SPECDIFF-002", "error", `Theorem signature mutation in \`${ref.name}\`: ${diffSummary}`);
       comparisons.push({ name: ref.name, status: "MUTATED", expected: ref.signature, submitted: wrong.signature, diff_summary: diffSummary });
     } else {
-      if (matches.some((c) => unsureEnd(ref, c))) {
+      if (unsure) {
         add("PG-LEAN-SPECDIFF-REVIEW-007", "review", `Could not tell where the statement of \`${ref.name}\` ends, so the comparison may be incomplete. Compare it by hand.`);
       }
       comparisons.push({
