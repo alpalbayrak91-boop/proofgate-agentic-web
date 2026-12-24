@@ -255,7 +255,8 @@ const isPrelude = ({ tokens }) => isKeyword(tokens[0], "prelude") || (isKeyword(
 //   all     every string holds code
 //   likely  the strings Lean most probably interpolates hold code
 // Whether a quote or an `r"` directly after a symbol (and, in a file that declares syntax, a
-// comment marker) starts a token ("fresh", as in the three readings above) or belongs to that symbol:
+// comment marker) starts a token ("fresh", as in the three readings above) or belongs to that symbol,
+// and whether digits after a dot are a field index ("fresh") or start a number such as `1e5`:
 //   plainGlued, allGlued   the plain and the all reading with every such place glued
 //
 // These are the extremes of each choice. If all of them give the same code tokens, no place has a
@@ -594,27 +595,50 @@ function compareParsed(reference, candidate) {
   // Equal text only means equal statements if the surrounding definitions are equal too.
   const refDefs = reference.decls.filter((d) => DEFINITIONS.has(d.kind));
   const candDefs = candidate.decls.filter((d) => DEFINITIONS.has(d.kind));
+  const textOfDecl = (d) => `${d.kind} ${canonicalTokens(d.body).join(" ")}`;
   const candByName = new Map();
   for (const d of candDefs) {
     const name = last(d.name);
     if (!candByName.has(name)) candByName.set(name, new Set());
-    candByName.get(name).add(`${d.kind} ${canonicalTokens(d.body).join(" ")}`);
+    candByName.get(name).add(textOfDecl(d));
   }
   let changedDefinition = false;
   for (const ref of refDefs) {
     const same = candByName.get(last(ref.name));
     if (!same) {
       add("PG-LEAN-SPECDIFF-REVIEW-006", "review", `Reference definition \`${ref.name}\` is not in the submission. Confirm that whatever it resolves to is the same definition.`);
-    } else if (same.size > 1 || !same.has(`${ref.kind} ${canonicalTokens(ref.body).join(" ")}`)) {
+    } else if (same.size > 1 || !same.has(textOfDecl(ref))) {
       changedDefinition = true;
       add("PG-LEAN-SPECDIFF-003", "error", `Definition \`${ref.name}\` differs from the reference, so the theorem text can match while its meaning changed.`);
     }
   }
-  const mentioned = new Set(expected.flatMap((s) => s.header.filter(isIdent).flatMap((tok) => tok.n.split("."))));
+  const namesIn = (tokens) => tokens.filter(isIdent).flatMap((tok) => tok.n.split("."));
+  const mentioned = new Set(expected.flatMap((s) => namesIn(s.header)));
   const known = new Set(refDefs.map((d) => last(d.name)));
   for (const d of candDefs) {
     if (mentioned.has(last(d.name)) && !known.has(last(d.name))) {
       add("PG-LEAN-SPECDIFF-REVIEW-005", "review", `The submission declares \`${d.fullName}\`, a name used in the reference statement. The same text may now mean something else.`);
+    }
+  }
+  // A declaration of any kind can make further names in its own namespace: `theorem W … where Hard …`
+  // makes `W.Hard`, and in `namespace W` the bare `Hard` of the statement, or of a definition it
+  // uses, means that one. A declaration that the reference has word for word adds nothing if the
+  // reference enters its namespace as well. If the reference also has a definition of that name,
+  // the place of the theorem decides which one is meant, and it is pointed out in any case.
+  const used = new Set([...mentioned, ...refDefs.flatMap((d) => namesIn(d.body))]);
+  const inReference = new Set(reference.decls.map(textOfDecl));
+  const entered = enteredNamespaces(candidate);
+  const refEntered = enteredNamespaces(reference);
+  for (const d of candidate.decls) {
+    const names = !d.name || entered.has(last(d.name)) ? membersOf(d, candidate.inside).map(last) : [];
+    if (d.name && ["instance", "alias"].includes(d.kind)) names.push(last(d.name));
+    const shadowing = [...new Set(names)].filter((name) => used.has(name));
+    if (!shadowing.length) continue;
+    const added = !inReference.has(textOfDecl(d)) || (entered.has(last(d.name)) && !refEntered.has(last(d.name)));
+    for (const name of shadowing) {
+      if (added || known.has(name)) {
+        add("PG-LEAN-SPECDIFF-REVIEW-005", "review", `\`${d.kind}${d.name ? ` ${d.fullName}` : ""}\` in the submission declares its own \`${name}\`, a name that the reference uses. The same text may now mean something else.`);
+      }
     }
   }
   const refVariables = new Set(reference.variables.map((v) => canonicalTokens(v.body).join(" ")));
@@ -776,14 +800,20 @@ function membersOf(d, inside) {
     let j = k;
     while (isIdent(body[j])) j += 1;
     let after = j;
-    while (after < body.length && body[after].t === "sym" && BRACKETS[body[after].v]) after = closeOf(body, after);
-    if (j > k && [":", ":=", "::", "|"].some((v) => isSym(body[after], v))) names.push(...body.slice(k, all ? j : k + 1).map((t) => t.n));
+    while (after < body.length && (isIdent(body[after]) || (body[after].t === "sym" && BRACKETS[body[after].v]))) {
+      after = isIdent(body[after]) ? after + 1 : closeOf(body, after);
+    }
+    if (j > k && !BINDS_LATER.has(body[k].v) && [":", ":=", "::", "|"].some((v) => isSym(body[after], v))) names.push(...body.slice(k, all ? j : k + 1).map((t) => t.n));
   };
   let depth = 0;
   let fields = isType;
   let listed = false; // inside the part that lists fields or local definitions
-  const from = isType ? 1 : d.statement.length + (d.statement.by === "where" ? body.length : 0);
-  for (let k = from; k < body.length; k += 1) {
+  const recs = new Set(); // bracket depths at which a `let rec` was seen: more definitions can follow a comma
+  // `instance … where` gives values to fields and names nothing. Local definitions can follow in a
+  // second `where`. (After equations on one line the first `where` is that one.)
+  const header = body.slice(0, d.statement.length);
+  const fieldValues = !isType && d.statement.by === "where" && !["|", "=>"].every((v) => header.some((tok) => isSym(tok, v)));
+  for (let k = isType ? 1 : d.statement.length + (fieldValues ? 1 : 0); k < body.length; k += 1) {
     const tok = body[k];
     if (tok.t === "sym") {
       if (BRACKETS[tok.v]) {
@@ -797,10 +827,14 @@ function membersOf(d, inside) {
       } else if (isType && tok.v === ":=" && depth === 0 && !listed) {
         listed = true;
         declared(k + 1, true);
-      }
+      } else if (isType && tok.v === "::" && depth === 0) declared(k + 1, true);
+      else if (!isType && ((tok.v === ";" && listed && depth === 0) || (tok.v === "," && recs.has(depth)))) declared(k + 1, false);
       continue;
     }
-    if (isKeyword(tok, "rec") && isKeyword(body[k - 1], "let")) declared(k + 1, false);
+    if (isKeyword(tok, "rec") && isKeyword(body[k - 1], "let")) {
+      recs.add(depth);
+      declared(k + 1, false);
+    }
     if (depth !== 0) continue;
     if (isKeyword(tok, "where")) {
       listed = true;
@@ -810,15 +844,20 @@ function membersOf(d, inside) {
   return names;
 }
 
-function checkMembers(parsed, add) {
-  const { tokens, inside, decls, namespaces } = parsed;
-  // Namespaces the file enters: `namespace W`, `open W`, `export W`, or a declaration named `W.t`.
+// Namespaces the file enters: `namespace W`, `open W`, `export W`, or a declaration named `W.t`.
+function enteredNamespaces({ tokens, decls, namespaces }) {
   const entered = new Set(namespaces.flatMap((ns) => ns.name.split(".")));
   for (const d of decls) d.name.split(".").slice(0, -1).forEach((part) => entered.add(part));
   tokens.forEach((tok, k) => {
     if (!isKeyword(tok, "open") && !isKeyword(tok, "export")) return;
     for (let j = k + 1; isIdent(tokens[j]) && !isKeyword(tokens[j], "in"); j += 1) tokens[j].n.split(".").forEach((part) => entered.add(part));
   });
+  return entered;
+}
+
+function checkMembers(parsed, add) {
+  const { tokens, inside, decls } = parsed;
+  const entered = enteredNamespaces(parsed);
   const uses = new Map(); // standard name -> first and last place where it is written without a prefix
   tokens.forEach((tok, k) => {
     if (!isIdent(tok) || !STANDARD_NAMES.has(first(tok.n)) || isFieldName(tokens, k)) return;
@@ -901,7 +940,7 @@ export function scanLeanPatterns(source) {
     findings.push({
       rule_id: "PG-LEAN-REVIEW-017",
       severity: "review",
-      message: `Ambiguous token boundary — verify with Lean: near line ${lineOf(fork)} a quote, a raw string or a comment marker comes directly after a symbol, or inside the name that follows one, and this scan cannot tell where Lean ends the token before it (\`⁻¹'\`, \`#'\` and \`~m\` are tokens in some files and not in others). It scanned both readings; Lean may use a mix of them.`,
+      message: `Ambiguous token boundary — verify with Lean: near line ${lineOf(fork)} a quote, a raw string, a comment marker or a number with letters or \`_\` in it comes directly after a symbol, or a quote is inside the name that follows one, and this scan cannot tell where Lean ends the token (\`⁻¹'\`, \`#'\` and \`~m\` are tokens in some files and not in others). It scanned both readings; Lean may use a mix of them.`,
     });
   }
   findings.push(...shown.slice(first.findings.length));

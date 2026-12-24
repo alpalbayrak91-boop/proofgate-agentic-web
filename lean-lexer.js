@@ -32,6 +32,9 @@
 //    `x ~mr"\"` holds a raw string and `x ~m'"'` a character. For a name directly after a symbol,
 //    "fresh" reads the whole name, and "glued" ends it before a quote that can start a character
 //    literal, or before a last `r` that can start a raw string.
+//    A digit directly after a dot is a place as well, if what follows depends on it: Lean reads
+//    only the digits in `p.1e5'` (a field index, then the name `e5'`) and a whole number in
+//    `⋆.1e5` if `⋆.` is a token. "fresh" reads the field index, "glued" the number.
 //    A function `(n) => boolean` decides for the n-th such place. `forks` lists them. After `(`,
 //    `[`, `{`, `⟨` and `,` the text always starts a token: no token of core Lean goes on after
 //    one of them with a quote or a letter (checked against the token table of Lean 4.37.1 with Std
@@ -89,7 +92,8 @@ const SURE = new Set(SURE_PREFIXES);
 // Anything else is an error in Lean, and Lean then goes on reading inside the string.
 const ESCAPE = /[\\"'rnt]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|\r?\n[ \t\r]*(?![ \t\r\n])/y;
 const CHARACTER = /'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[\\"'rnt])|[^\\])'/uy;
-const NUMBER = /0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\.(?=[0-9])[0-9_]+)?(?:[eE][+-]?[0-9]+)?/y;
+const NUMBER = /0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\.(?=[0-9])[0-9_]+)?(?:[eE][+-]?[0-9][0-9_]*)?/y;
+const DIGITS = /[0-9]+/y;
 // `#` commands of core Lean. Lean takes the longest known token, so `#evalx` is `#eval x`.
 const HASH_COMMAND = /#(?:check_tactic_failure|check_assertions|check_failure|check_tactic|check_simp|check|discr_tree_simp_key|discr_tree_key|dump_async_env_state|eval!|eval|exit|grind_lint|guard_panic|guard_expr|guard_msgs|guard|import_path|info_trees|print|reduce|show_deprecated_modules|synth|time|version|where|widget|with_exporting)/y;
 
@@ -159,6 +163,18 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
 
   // The text at i could start a token. Does it belong to the token before it in this reading?
   const glued = (names) => follows({ sp }, tokens[tokens.length - 1], names) && decide(i);
+
+  // End of the number at k. After the dot of `x.1` or `x |>.1` Lean reads a field index: digits only,
+  // so `p.1.2` has two of them, and `p.1e5'` and `p.1_'` go on with a name. In valid code of core
+  // Lean a digit directly after a dot is nothing else, but a longer token can end in that dot.
+  function numberEnd(k) {
+    const number = k + matchAt(NUMBER, k)[0].length;
+    const digits = k + matchAt(DIGITS, k)[0].length;
+    const dot = tokens[tokens.length - 1];
+    if (number === digits || sp || dot === undefined || dot.t !== "sym" || (dot.v !== "." && dot.v !== "|>.")) return number;
+    // `1.2` ends at the same place as `1`, `.`, `2`: nothing to decide before the last of them.
+    return src[digits] === "." || !decide(k) ? digits : number;
+  }
 
   // Does the string literal that starts here hold code in this reading?
   function holdsCode() {
@@ -324,9 +340,9 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
       }
     }
     if (c >= "0" && c <= "9") {
-      const m = matchAt(NUMBER, i);
-      push("num", i, i + m[0].length);
-      i += m[0].length;
+      const end = numberEnd(i);
+      push("num", i, end);
+      i = end;
       continue;
     }
     if (c === "r") {
