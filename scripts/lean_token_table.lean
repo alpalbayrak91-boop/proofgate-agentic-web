@@ -9,6 +9,8 @@ triples separated by `;`, with offsets in UTF-8 bytes. Every token is read by `t
 token table of `Init`. Two things are not up to the tokenizer in Lean and are done here as Lean's
 parsers do them: digits directly after a `.` or `|>.` that has something directly before it are a
 field index (`Term.proj`, `Term.pipeProj`), and a documentation comment is read to its end.
+In a source that starts with `{p with `, the field that is updated is read by Lean's own parser
+for it (`Term.structInstLVal`), which takes digits for a field index wherever they stand.
 The line ends with `error` and the place where the token starts that Lean cannot read.
 -/
 import Lean.Parser.Term
@@ -31,6 +33,18 @@ def spanOf (stx : Syntax) : Nat × Nat :=
   | .original _ s _ e => (s.byteIdx, e.byteIdx)
   | _ => (0, 0)
 
+/-- The tokens of a parsed piece, in order. -/
+partial def leaves (stx : Syntax) : Array String :=
+  match stx with
+  | .node _ k args =>
+    if k == fieldIdxKind then #[line stx] else args.foldl (fun out arg => out ++ leaves arg) #[]
+  | .missing => #[]
+  | _ => #[line stx]
+where
+  line (stx : Syntax) : String :=
+    let (a, b) := spanOf stx
+    s!"{kindOf stx} {a} {b}"
+
 /-- `dot`: the last token was a `.` or `|>.` after which a field index can come. `last`: its end. -/
 partial def tokens (ictx : InputContext) (pctx : ParserModuleContext) (table : TokenTable)
     (s : ParserState) (out : Array String := #[]) (dot := false) (last := 0) : Array String :=
@@ -47,7 +61,12 @@ partial def tokens (ictx : InputContext) (pctx : ParserModuleContext) (table : T
     let (a, b) := spanOf stx
     match stx with
     | .atom _ v =>
-      if v == "/--" || v == "/-!" then
+      if v == "with" && a == 3 then
+        let s := Term.structInstLVal.fn.run ictx pctx table next
+        if s.hasError then failed else
+        let path := leaves s.stxStack.back
+        tokens ictx pctx table s ((out.push s!"sym {a} {b}") ++ path) false s.pos.byteIdx
+      else if v == "/--" || v == "/-!" then
         let s := (andthenFn (Command.docCommentOpen v).fn Command.commentBodyFn).run ictx pctx table s
         if s.hasError then failed else
         -- The atom `-/` was pushed last.

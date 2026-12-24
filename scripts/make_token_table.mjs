@@ -65,6 +65,19 @@ add("documentation comment", `/-- a -/ x`, `/-- a -/`, `/--a-/x`, `/-- " -/ x "`
 add("«name»", `«a»`, `«a b» x`, `«"» x "`, `«"»"a"`, `«'"'» '"' "`, `«--» x`, `«/-» x -/`, `«a.b».c`, `a.«b"».c "`, `«a».«b"» "`, `«a"`, `«`, `«»`, `«» "`, `«a»b"c"`, `«a»'"'"`, `«a»«b» "`, `a«b"» "`, `«a\nb» "`, `«a«b» "`, `»"a"`, `«a»»"a"`, `«é𝔸» "`,
   `\`a "`, `\`a'"'"`, `\`«"» "`, `\`a.«"».b "`, `\`a.b'"'"`, `\`"a"`, `\`'"'"`, `\` a "`, `\`\`a "`, `\`\`a'"'"`, `\`1"a"`, `\`(x) "`, `\`r"a"`, `«a».1e5'"'"`, `«a».1.e5'"'"`, `«r»"\\" "`, `a.«r»"\\" "`, `a.b.c'"'"`, `a..b'"'"`, `a. b'"'"`, `a.'b'"`, `_root_.«"» "`, `é'"'"`, `x\u{1D538}'"'"`, `λ'"'"`, `Π'"'"`);
 
+// Digits before a name are a field index and that name where a field is updated.
+add("field path", cross(["1", "12", "1.2", "1.e5", "1e5", "1E5", "1.E5", "1.2e5", "1e5.2", "1e5.e2", "1_5", "1_", "1.a", "1.«a»", "1e", "1e5_0", "1.1.1e1", "a.1e5", "a.1.2e5", "2.a.1e5", "1x", "1.x", "1é", "1r", "1.r", "a", "a.b"]
+  .map((path) => `{p with ${path}`), [`':='"' "x"`, `:='"' "x"`, `' := '"' "x"`, `':'"'|>f:=e "`, `r"\\" "`, `'"'" x`, `--"\n:="b"`]));
+
+// Every symbol in Lean's token table, with a quote, a string, a raw string or a comment marker directly after it.
+const SYMBOLS = `_ $ ( ) : :: := :=ₐ :=ₛ :=~ :~ :ₐ :ₛ [ ] ]' ? * *... *...< *...* *...= *> + ++ ⟩ ⟨ ⋯ ⦄ ⦃ ↦ → →ₑ ← ↑ ↥ ↓ ↔ ∘ ∀ ∣ ∧ ∧ₑ ∨ ∈ ∉ ∪ ∩ ∅ ∃ ∎ □ ▸ ⇐ ⇑ ⇒ ⁻¹ ‹ • › ≥ ≤ ≍ ≈ ≠ ≟ ⊕ ⊕' ⊢ ⊆ ⊂ ⊇ ⊃ ⌝ ⌜ { ; ;* } ¬ · . .. ... ...< ...* ...= .( .{ , ,+ ,+,? ,* ,*,? @ @[ @& - -> | |> |>. |* || ||| = =/= => =?= == =<< =~ =ₐ =ₛ Σ Σ' λ \` \`( / /\\ // < <- <-> <| <||> <|> <= <=< <<< <$> <* <*> <;> <&&> <&> <+: <:+ <:+: <... <...< <...* <...= # #[ ! != !~> & && &&& × ×' ^ ^^ ^^^ % %[ > >= >=> >> >>= >>> ~ ~> ~~~ \\ \\/`.split(" ");
+add("symbol", cross(SYMBOLS, [`--"\n"b" "`, `/-"-/"b" "`, `'"' "b"`, `"b" "`, `r"\\" "`, `<--"\n"b" "`, `1e5'"' "b"`]));
+add("symbol", cross(["1", "x", "x ", "(", "]"], ["=<<", "<=<", "...<", "<...<", "*...<", "...", "<", "<<<", "<-", "//", "\\/"].flatMap((x) => [`${x}--"\n"b" "`, `${x}/-"-/"b" "`, `${x}-1"b" "`])));
+
+// Lean turns CR LF into LF first; a CR alone it does not read. Offsets count in the text with LF.
+add("line end", [`'\r\n'`, `'\r\n','"' "`, `['\r\n','"'] "x"`, `'\r'`, `'\r\n\r\n'"a"`, `"\r\n" '"'`, `"a \\\r\n  b" '"' "`, `"a \\\r\n\r\n b" "`, `r"\\\r\n" x "`, `-- "\r\n"a"`, `-- "\r"\n"a"`, `/- "\r\n-/"a"`, `/-- "\r\n-/"a"`, `x\r\n"a"`, `x\r"a"`, `«a\r\nb» "`,
+  `1.\r\n'"'"`, `1e5\r\n'"'"`, `x'\r\n'"'`, `'\r\n'\r\n"a"`, `\r\n'"'"`, `'\r\r\n'"a"`, `"\r\r\n"'"'`]);
+
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lean-tokens-"));
 const sources = [...cases.keys()];
 if (sources.some((s) => s.includes("\u0001"))) throw new Error("U+0001 separates the sources");
@@ -75,7 +88,8 @@ const lines = fs.readFileSync(path.join(dir, "out"), "utf8").split("\n").slice(0
 fs.rmSync(dir, { recursive: true });
 if (lines.length !== sources.length) throw new Error(`${sources.length} sources, but ${lines.length} lines from Lean`);
 
-const rows = sources.map((source, k) => {
+const rows = sources.map((given, k) => {
+  const source = given.replace(/\r\n/g, "\n");
   const units = new Map(); // offset in UTF-8 bytes -> offset in the string
   let bytes = 0;
   for (let at = 0; at < source.length;) {
@@ -90,7 +104,7 @@ const rows = sources.map((source, k) => {
     return [kind, units.get(Number(start)), units.get(Number(end))];
   });
   const error = tokens.length && tokens[tokens.length - 1][0] === "error" ? tokens.pop()[1] : null;
-  return JSON.stringify({ group: cases.get(source), source, tokens, error });
+  return JSON.stringify({ group: cases.get(given), source: given, tokens, error });
 });
 const target = path.join(here, "..", "tests", "fixtures", "lean-tokens.json");
 fs.mkdirSync(path.dirname(target), { recursive: true });

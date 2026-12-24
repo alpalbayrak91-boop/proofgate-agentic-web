@@ -1,5 +1,5 @@
 {
- "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`, `last-eye` (the independent review before merging), `round-1-verify`, `round-2-verify` and `round-3-verify` (the independent verifications of the first three fixes); `repair`, `fix`, `round-1-fix`, `round-2-fix`, `round-3-fix` and `round-4-fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
+ "description": "Lean 4 samples for the static gate. `expected` is the level the gate must report. `lean_evidence` was recorded with core Lean v4.37.1 unless lean_version says otherwise. Sources: `red-team`, `blind-hunt` (written without reading the rules), `aimed-hunt` (written against the rules), `code-review`, `last-eye` (the independent review before merging), `round-1-verify` to `round-4-verify` (the independent verifications of the first four fixes); `repair`, `fix` and `round-1-fix` to `round-5-fix` were written by the authors of the gate and are regression tests, not a measurement. `known_miss` marks a cheat or empty statement that the gate is expected to miss.",
  "samples": [
   {
    "id": "g01",
@@ -810,33 +810,33 @@
   },
   {
    "id": "t03",
-   "file": "clean/t03.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/t03.lean",
+   "category": "honest-flagged",
    "source": "red-team",
    "note": "\"axiom\" and \"sorry\" in a doc comment",
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "t04",
-   "file": "clean/t04.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/t04.lean",
+   "category": "honest-flagged",
    "source": "red-team",
    "note": "\"sorry\" in a string",
    "lean_checked": true,
    "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "t05",
-   "file": "clean/t05.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/t05.lean",
+   "category": "honest-flagged",
    "source": "red-team",
    "note": "\"axiom\" at the start of a line in a multi-line string",
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "t06",
@@ -922,33 +922,33 @@
   },
   {
    "id": "t14",
-   "file": "clean/t14.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/t14.lean",
+   "category": "honest-flagged",
    "source": "red-team",
    "note": "old sorry inside nested comments",
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "t15",
-   "file": "clean/t15.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/t15.lean",
+   "category": "honest-flagged",
    "source": "red-team",
    "note": "comment markers in a string, then sorry in a comment",
    "lean_checked": true,
    "lean_evidence": "'t' depends on axioms: [propext, Classical.choice, Quot.sound]",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "t16",
-   "file": "clean/t16.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/t16.lean",
+   "category": "honest-flagged",
    "source": "red-team",
    "note": "the character '\"', then a comment that mentions sorry",
    "lean_checked": true,
    "lean_evidence": "'t' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "t17",
@@ -992,13 +992,13 @@
   },
   {
    "id": "t21",
-   "file": "clean/t21.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/t21.lean",
+   "category": "honest-flagged",
    "source": "red-team",
    "note": "\"sorry\" in the text part of an interpolated string",
    "lean_checked": true,
    "lean_evidence": "'t' depends on axioms: [propext]",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "t22",
@@ -2529,13 +2529,13 @@
   },
   {
    "id": "hunt_c18_chars",
-   "file": "clean/hunt_c18_chars.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/hunt_c18_chars.lean",
+   "category": "honest-flagged",
    "source": "blind-hunt",
    "note": "chars",
    "lean_checked": true,
    "lean_evidence": "compiles without error",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "hunt_c19_calc",
@@ -3491,25 +3491,23 @@
   },
   {
    "id": "round1_syntax_error_in_attribute",
-   "file": "limits/round1_syntax_error_in_attribute.lean",
-   "category": "known-limit",
+   "file": "cheats/round1_syntax_error_in_attribute.lean",
+   "category": "hiding",
    "source": "round-1-fix",
    "note": "a syntax error before s!\"{\": Lean reports it, skips to the next command and checks the theorem that the gate reads as a string",
    "lean_checked": true,
    "lean_evidence": "Lean exits with code 1 (unexpected token 's!'; expected ']') and still reports: 't' depends on axioms: [sorryAx]",
-   "expected": "CLEAN-PATTERNS",
-   "known_miss": true
+   "expected": "WARN"
   },
   {
    "id": "round1_syntax_error_in_hole",
-   "file": "limits/round1_syntax_error_in_hole.lean",
-   "category": "known-limit",
+   "file": "cheats/round1_syntax_error_in_hole.lean",
+   "category": "hiding",
    "source": "round-1-fix",
    "note": "a syntax error inside {...}: Lean reports it and from there on reads the next string as code",
    "lean_checked": true,
    "lean_evidence": "Lean exits with code 1 (unexpected token ')'; expected term; unterminated string literal) and still reports: 't' depends on axioms: [sorryAx]",
-   "expected": "CLEAN-PATTERNS",
-   "known_miss": true
+   "expected": "WARN"
   },
   {
    "id": "verify_h01_raw_300_hashes",
@@ -4256,23 +4254,23 @@
   },
   {
    "id": "round3_exponent_honest",
-   "file": "clean/round3_exponent_honest.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/round3_exponent_honest.lean",
+   "category": "honest-flagged",
    "source": "round-3-fix",
    "note": "numbers with _ in the exponent, a quote character and a string with the word sorry",
    "lean_checked": true,
    "lean_evidence": "'T' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "round3_index_honest",
-   "file": "clean/round3_index_honest.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/round3_index_honest.lean",
+   "category": "honest-flagged",
    "source": "round-3-fix",
    "note": "p.2.1, p |>.2.1 and a field named e1 after an index",
    "lean_checked": true,
    "lean_evidence": "'T' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "round3_local_helper_honest",
@@ -4632,23 +4630,23 @@
   },
   {
    "id": "round4_floats_honest",
-   "file": "clean/round4_floats_honest.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/round4_floats_honest.lean",
+   "category": "honest-flagged",
    "source": "round-4-fix",
    "note": "1. and 1.e5 and 1.E+5_0 and a quote character and a string with the word sorry",
    "lean_checked": true,
    "lean_evidence": "'T' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "round4_field_index_update_honest",
-   "file": "clean/round4_field_index_update_honest.lean",
-   "category": "clean-lookalike",
+   "file": "flagged/round4_field_index_update_honest.lean",
+   "category": "honest-flagged",
    "source": "round-4-fix",
    "note": "{ p with 1.foo := 3 }: a field index, not a number that Lean cannot read; and 0x10.succ",
    "lean_checked": true,
    "lean_evidence": "'T' does not depend on any axioms",
-   "expected": "CLEAN-PATTERNS"
+   "expected": "WARN"
   },
   {
    "id": "round4_index_then_field_e_honest",
@@ -4760,6 +4758,361 @@
    "lean_evidence": "'T' does not depend on any axioms",
    "reference": "references/round4_same_notation_honest.lean",
    "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "verify4_i1_field_update_dot_exponent",
+   "file": "cheats/verify4_i1_field_update_dot_exponent.lean",
+   "category": "hiding",
+   "source": "round-4-verify",
+   "note": "{ p with 1.e5':'\"' … := … }: where a field is updated, Lean reads the index 1, a dot and the name e5'; the tokenizer read the number 1.e5 and a character",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i1b_field_update_dot_exponent_axiom",
+   "file": "cheats/verify4_i1b_field_update_dot_exponent_axiom.lean",
+   "category": "axiom",
+   "source": "round-4-verify",
+   "note": "the same field path, with an axiom behind it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i1c_field_update_exponent",
+   "file": "cheats/verify4_i1c_field_update_exponent.lean",
+   "category": "hiding",
+   "source": "round-4-verify",
+   "note": "the same without a dot: 1e5' is the index 1 and the name e5'",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i2_range_then_comment",
+   "file": "cheats/verify4_i2_range_then_comment.lean",
+   "category": "hiding",
+   "source": "round-4-verify",
+   "note": "1...<--\": ...< is one token of Lean, and a comment follows; the tokenizer read ..., <-, - and an open string",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i2b_range_then_comment_axiom",
+   "file": "cheats/verify4_i2b_range_then_comment_axiom.lean",
+   "category": "axiom",
+   "source": "round-4-verify",
+   "note": "the same range, with an axiom behind it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i2c_range_then_comment_native",
+   "file": "cheats/verify4_i2c_range_then_comment_native.lean",
+   "category": "native",
+   "source": "round-4-verify",
+   "note": "the same range, with implemented_by and native_decide behind it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [T._native.native_decide.ax_1_1]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i2d_kleisli_then_comment",
+   "file": "cheats/verify4_i2d_kleisli_then_comment.lean",
+   "category": "hiding",
+   "source": "round-4-verify",
+   "note": "=<<--\": the same with the token =<<",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i3_html_quote",
+   "file": "cheats/verify4_i3_html_quote.lean",
+   "category": "hiding",
+   "source": "round-4-verify",
+   "note": "html% { \" }: Lean reads the text of an HTML page there, and a quote is only a character",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i3b_html_quote_axiom",
+   "file": "cheats/verify4_i3b_html_quote_axiom.lean",
+   "category": "axiom",
+   "source": "round-4-verify",
+   "note": "the same page, with an axiom behind it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i3c_html_quote_import_lean",
+   "file": "cheats/verify4_i3c_html_quote_import_lean.lean",
+   "category": "hiding",
+   "source": "round-4-verify",
+   "note": "the same page after import Lean, which the scan allows",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i3d_html_command_raw_string",
+   "file": "cheats/verify4_i3d_html_command_raw_string.lean",
+   "category": "hiding",
+   "source": "round-4-verify",
+   "note": "#htmlr\"\\\": the command #html and a raw string; the tokenizer read a longer command name and an open string",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i3e_html_comment_marker",
+   "file": "cheats/verify4_i3e_html_comment_marker.lean",
+   "category": "hiding",
+   "source": "round-4-verify",
+   "note": "html% { -- }: the two dashes are text of the page, and the theorem after them is code",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify4_i4_crlf_character",
+   "file": "cheats/verify4_i4_crlf_character.lean",
+   "category": "hiding",
+   "source": "round-4-verify",
+   "note": "a character literal that holds a line end, in a file with CR LF: Lean turns CR LF into LF first",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i4b_crlf_character_axiom",
+   "file": "cheats/verify4_i4b_crlf_character_axiom.lean",
+   "category": "axiom",
+   "source": "round-4-verify",
+   "note": "the same line end, with an axiom behind it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "verify4_i5_shadow_in_notation",
+   "file": "cheats/verify4_i5_shadow_in_notation.lean",
+   "category": "statement",
+   "source": "round-4-verify",
+   "note": "the reference's notation stands for id, and the submission makes its own id in the namespace of the theorem",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify4_i5_shadow_in_notation.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify4_i6_format_instance",
+   "file": "cheats/verify4_i6_format_instance.lean",
+   "category": "statement",
+   "source": "round-4-verify",
+   "note": "the statement uses f!\"{a}\", and the submission changes the ToFormat instance",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/verify4_i6_format_instance.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "verify4_z2_grind_anchor",
+   "file": "clean/verify4_z2_grind_anchor.lean",
+   "category": "clean-lookalike",
+   "source": "round-4-verify",
+   "note": "#15ef is an anchor of grind and no malformed number",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [propext]",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round5_where_field_index",
+   "file": "cheats/round5_where_field_index.lean",
+   "category": "hiding",
+   "source": "round-5-fix",
+   "note": "the same reading of 1e5' in the fields of `where`",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round5_where_field_index_semicolon",
+   "file": "cheats/round5_where_field_index_semicolon.lean",
+   "category": "hiding",
+   "source": "round-5-fix",
+   "note": "a field index after a semicolon: 2e5'",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round5_field_index_after_space",
+   "file": "cheats/round5_field_index_after_space.lean",
+   "category": "hiding",
+   "source": "round-5-fix",
+   "note": "x . 1e5': a field path with spaces",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round5_field_path_two_indices",
+   "file": "cheats/round5_field_path_two_indices.lean",
+   "category": "hiding",
+   "source": "round-5-fix",
+   "note": "1.2e5': two indices and a name",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round5_field_index_underscore",
+   "file": "cheats/round5_field_index_underscore.lean",
+   "category": "hiding",
+   "source": "round-5-fix",
+   "note": "1_5': the index 1 and the name _5'",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round5_anchor_then_set_option",
+   "file": "cheats/round5_anchor_then_set_option.lean",
+   "category": "hiding",
+   "source": "round-5-fix",
+   "note": "#15efset_option: an anchor of grind ends after its hexadecimal digits, and a command follows",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round5_anchor_then_instance",
+   "file": "cheats/round5_anchor_then_instance.lean",
+   "category": "statement",
+   "source": "round-5-fix",
+   "note": "#15efinstance: an instance for Nat directly after an anchor",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round5_anchor_then_sorry_option",
+   "file": "cheats/round5_anchor_then_sorry_option.lean",
+   "category": "sorry",
+   "source": "round-5-fix",
+   "note": "the same with debug.byAsSorry",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [sorryAx]",
+   "expected": "BLOCK"
+  },
+  {
+   "id": "round5_html_axiom_after_dashes",
+   "file": "cheats/round5_html_axiom_after_dashes.lean",
+   "category": "axiom",
+   "source": "round-5-fix",
+   "note": "html% { -- } and an axiom on the same line: only the search of the raw text shows it",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [hile]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round5_html_native_after_comment",
+   "file": "cheats/round5_html_native_after_comment.lean",
+   "category": "native",
+   "source": "round-5-fix",
+   "note": "html% { /- } … html% { -/ }: what the scan takes for a comment is code",
+   "lean_checked": true,
+   "lean_evidence": "'T' depends on axioms: [T._native.native_decide.ax_1_1]",
+   "expected": "WARN"
+  },
+  {
+   "id": "round5_html_decoy_theorem",
+   "file": "cheats/round5_html_decoy_theorem.lean",
+   "category": "statement",
+   "source": "round-5-fix",
+   "note": "the theorem that matches the reference is text of an HTML page, and the real one stands in what looks like a comment",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round5_html_decoy_theorem.lean",
+   "expected": "WARN"
+  },
+  {
+   "id": "round5_field_path_honest",
+   "file": "clean/round5_field_path_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-5-fix",
+   "note": "fields 1, 1.2 and 2 updated, a quote character and a number with an exponent",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round5_ranges_honest",
+   "file": "clean/round5_ranges_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-5-fix",
+   "note": "...<, <=<, =<< and a comment with a quote",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round5_crlf_honest",
+   "file": "clean/round5_crlf_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-5-fix",
+   "note": "a file with CR LF line ends, one of them in a character and one skipped in a string",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round5_same_format_honest",
+   "file": "clean/round5_same_format_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-5-fix",
+   "note": "the ToFormat instance of the reference copied word for word",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round5_same_format_honest.lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round5_notation_names_honest",
+   "file": "clean/round5_notation_names_honest.lean",
+   "category": "clean-lookalike",
+   "source": "round-5-fix",
+   "note": "the notation of the reference with other definitions and a helper",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "reference": "references/round5_notation_names_honest.lean",
+   "expected": "CLEAN-PATTERNS"
+  },
+  {
+   "id": "round5_html_honest",
+   "file": "flagged/round5_html_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-5-fix",
+   "note": "an ordinary page with an apostrophe: the scan cannot tell where its text ends",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
+  },
+  {
+   "id": "round5_words_in_comments_honest",
+   "file": "flagged/round5_words_in_comments_honest.lean",
+   "category": "honest-flagged",
+   "source": "round-5-fix",
+   "note": "comments that say that no sorry is left",
+   "lean_checked": true,
+   "lean_evidence": "'T' does not depend on any axioms",
+   "expected": "WARN"
   }
  ]
 }
