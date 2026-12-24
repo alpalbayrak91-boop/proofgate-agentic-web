@@ -59,9 +59,10 @@ const STANDARD_NAMES = new Set([
 // Prop-valued classes and `Decidable`: an instance cannot change the meaning of a statement.
 const HARMLESS_CLASSES = /^(?:Decidable\w*|Lawful\w*|Nonempty|Subsingleton)$/;
 const META_NAMES = /^(?:IO|BaseIO|EIO|System|FS|Process|CoreM|MetaM|TermElabM|TacticM|CommandElabM|ImportM|Environment|elabCommand|evalExpr)$/;
-// Classes that only show a value to the user, as long as the reference does not use `repr` itself.
+// Classes that only show a value to the user, as long as the reference does not use `repr` or a
+// string that is made with them.
 const SHOWING_CLASSES = /^(?:Repr|ReprAtom|ToFormat|ToMessageData|ToExpr|MonadEval\w*|Eval)$/;
-const USES_REPR = /^(?:repr|reprStr|reprPrec|reprArg|format)$/;
+const USES_REPR = /^(?:repr|reprStr|reprPrec|reprArg|format|f!|m!)$/;
 const PRINTING_CLASSES = /^(?:Repr|ReprAtom|ToString|ToFormat|ToMessageData|ToExpr|MonadEval\w*|Eval)$/;
 
 // Characters that are drawn like a Latin letter.
@@ -593,9 +594,11 @@ function symbolSources({ tokens, starts, decls, attributes, inside, endOf }, sho
       const command = isKeyword(tokens[k + 1], "instance");
       const body = tokens.slice(command ? k + 2 : k + 1, endOf(command ? k + 1 : k));
       const at = command ? body.findIndex((tok) => isKeyword(tok, "for")) : -1;
-      const targets = at < 0 ? [type] : body.slice(at + 1).filter(isIdent).map((tok) => last(tok.n));
-      const classes = (at < 0 ? body : body.slice(0, at)).filter((tok) => isIdent(tok) && matters(last(tok.n)));
-      for (const name of classes.map((tok) => last(tok.n))) {
+      const targets = at < 0 ? [type] : [...new Set(body.slice(at + 1).filter(isIdent).map((tok) => last(tok.n)))];
+      const classes = [...new Set((at < 0 ? body : body.slice(0, at)).filter(isIdent).map((tok) => last(tok.n)).filter(matters))];
+      // One entry for each pair, but a very long command counts as a whole: the pairs would be millions.
+      if (classes.length * targets.length > 256) add(k, k + body.length + (command ? 2 : 1), [...classes, ...targets]);
+      else for (const name of classes) {
         for (const target of targets) found.push({ text: `deriving ${name} ${target}`, shown: `deriving ${name}, for ${target}`, names: [name, target] });
       }
     } else if (SYNTAX_COMMANDS.has(tokens[k].v)) {
@@ -689,11 +692,14 @@ function compareParsed(reference, candidate) {
   const mentioned = new Set(expected.flatMap((s) => namesIn(s.header)));
   const known = new Set(refDefs.map((d) => last(d.name)));
   // The statement means what the declarations around it say, so the names in those count as well.
-  const context = [...refDefs, ...reference.variables, ...reference.decls.filter((d) => d.kind === "instance")];
+  // (`prefix:max "⟐" => id`: in a namespace with its own `id`, `⟐` means that one.)
+  const notations = [...reference.starts].filter((k) => SYNTAX_COMMANDS.has(reference.tokens[k].v))
+    .map((k) => ({ body: reference.tokens.slice(k + 1, reference.endOf(k)) }));
+  const context = [...refDefs, ...reference.variables, ...reference.decls.filter((d) => d.kind === "instance"), ...notations];
   const used = new Set([...mentioned, ...context.flatMap((d) => namesIn(d.body))]);
   for (const d of candDefs) {
     if (used.has(last(d.name)) && !known.has(last(d.name))) {
-      add("PG-LEAN-SPECDIFF-REVIEW-005", "review", `The submission declares \`${d.fullName}\`, a name used in the reference ${mentioned.has(last(d.name)) ? "statement" : "(in a definition, an instance or a `variable` line)"}. The same text may now mean something else.`);
+      add("PG-LEAN-SPECDIFF-REVIEW-005", "review", `The submission declares \`${d.fullName}\`, a name used in the reference ${mentioned.has(last(d.name)) ? "statement" : "(in a definition, an instance, a notation or a `variable` line)"}. The same text may now mean something else.`);
     }
   }
   // A declaration of any kind can make further names in its own namespace: `theorem W … where Hard …`
@@ -720,6 +726,14 @@ function compareParsed(reference, candidate) {
     }
   }
   compareSymbolSources(reference, candidate, add);
+  // The same second line as in the scan: a declaration in a comment or a string is none, if Lean
+  // reads that place as this scan does.
+  const hidden = new Set();
+  declarationsInText(candidate, (name, at) => {
+    if (hidden.has(name) || !(used.has(last(name)) || expected.some((s) => s.name === name || last(s.name) === last(name)))) return;
+    hidden.add(name);
+    add("PG-LEAN-SPECDIFF-REVIEW-009", "review", `Near line ${lineAt(candidate.source, at)} a comment or a string holds a declaration of \`${name}\`, a name of the reference. It was not compared; confirm that Lean reads that place as text too.`);
+  });
   const refVariables = new Set(reference.variables.map((v) => canonicalTokens(v.body).join(" ")));
   const extra = candidate.variables.filter((v) => !refVariables.has(canonicalTokens(v.body).join(" ")));
   if (extra.length) {
@@ -1005,6 +1019,22 @@ function isClassicalDecidable({ tokens, decls }, attribute) {
 
 // Scan a snippet. Returns findings plus the facts the public result reports.
 export function scanLeanPatterns(source) {
+  const result = scanReadings(source);
+  if (result.findings.some((f) => f.severity === "error")) return result;
+  const hidden = [...escapesInText(readingsOf(source).plain)];
+  if (hidden.length) {
+    const { source: src } = readingsOf(source).plain;
+    const list = hidden.slice(0, 5).map(([word, at]) => `\`${word}\` near line ${lineAt(src, at)}`).join(", ");
+    result.findings.push({
+      rule_id: "PG-LEAN-REVIEW-019",
+      severity: "review",
+      message: `Escape word outside the code: ${list}${hidden.length > 5 ? " and more" : ""}. This scan read the place as a comment, a string or a «name», so it checked nothing there. It is harmless if Lean reads it the same way; confirm that it does.`,
+    });
+  }
+  return result;
+}
+
+function scanReadings(source) {
   const { plain, each, split, fork, shift } = readingsOf(source);
   const first = scanTokens(plain);
   // Lean rejects text that cannot be tokenized (an open string, an escape such as `\q`), and then
@@ -1014,7 +1044,7 @@ export function scanLeanPatterns(source) {
 
   // Some text has more than one reading. A cheat that any reading shows is reported, and the
   // source is never reported as clean.
-  const lineOf = (offset) => plain.source.slice(0, offset).split("\n").length;
+  const lineOf = (offset) => lineAt(plain.source, offset);
   const scans = [first, ...each.slice(1).map(scanTokens)];
   // Advice and tokenizer problems of the other readings add nothing to the findings below.
   const shown = mergeFindings(scans.map((scan, k) =>
@@ -1066,6 +1096,96 @@ export function scanLeanPatterns(source) {
     theorems,
   };
 }
+
+// ---- The second line ----
+//
+// Every serious evasion found so far had one shape: the tokenizer took code for text. A quote, a
+// number or a symbol ended elsewhere than in Lean, and the `sorry` after it lay inside what this
+// scan read as a string or a comment. The rules above cannot see that; they trust the tokenizer.
+// These checks do not. They search the raw source for the words and commands that the rules report,
+// and point out each one that the scan did not read as code. So a clean result also means that no
+// such word is hidden in a place that was not checked, wherever Lean really ends its tokens.
+// The price is that a comment that only mentions `sorry` needs a look.
+
+const RAW_WORDS = new Set([
+  "sorry", "admit", "axiom", "unsafe", "implemented_by", "extern", "skipKernelTC", "csimp", "macro_inline", "default_instance", "DecideConfig",
+  "interpolatedStr", "rw_search", "polyrith", "slim_check", "#exit", "#eval!", "#guard_msgs",
+  ...SORRY_CONSTANTS, ...NATIVE_CONSTANTS, ...NATIVE_TACTICS, ...UNSAFE_CONSTANTS, ...SORRY_OPTIONS,
+  ...[...SYNTAX_COMMANDS, ...RUN_COMMANDS, ...SEARCH_TACTICS].filter((word) => /[_?\d]|^infix./.test(word)),
+]);
+const RAW_NAME = /^add(?:Decl|AndCompile)/;
+// A number ends before a letter that cannot belong to it: `5sorry` is `5` and `sorry`.
+const LEADING_NUMBER = /^(?:0[xX][0-9a-fA-F_]*[0-9a-f_]|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:[eE][0-9][0-9_]*)?)/;
+const RAW_RUN = /[#+]?[\p{L}\p{N}_!?]+/gu;
+
+// Commands and options whose name is also an ordinary word: these count in the form of a command,
+// up to its `:=`, `=>` or the like. The form can go on in a line that starts with a binder or a colon,
+// and after a line that ends in a colon or a comma, but not past a `-/` or `»`. ("-- by this instance" and
+// then a theorem is none.)
+const FORM = /(?:(?!-\/)[^`».\n]|\.(?!\s)|\n(?=[ \t]*[:({[⦃])|(?<=[:,][ \t]*)\n){0,300}?/.source;
+const form = (words, end) => new RegExp(`(?<![\\p{L}\\p{N}_.])(?:${words})(?![\\p{L}\\p{N}_])(?=${FORM}(?:${end}))`, "gu");
+const RAW_FORMS = [
+  form("macro|syntax|elab|notation|infix|prefix|postfix", '=>|"[^"\\n]*"\\s*:'),
+  form("instance", ":=|(?<![\\p{L}_])where(?![\\p{L}_])"),
+  form("(?:builtin_)?initialize", "<-|←|register\\p{Lu}"),
+  /(?<![\p{L}\p{N}_.])(?:builtin_|cbv_)?d?simproc(?:_decl)?(?=\s*(?:\[[^\]]{0,99}\]\s*)?[↓↑]?\s*[\p{L}_«][^\s(]*\s*\()/gu,
+  /(?<=(?:^|[·;]|(?<![\p{L}_])by)[ \t]*)stop(?=[ \t]*(?:$|-\/|[;)"»]))/gmu,
+  /(?<![\p{L}\p{N}_.])set_option\s+(?!warn\.sorry)([\p{L}\p{N}_.]+)/gu,
+  /(?<![\p{L}\p{N}_.])set_option\s+warn\.sorry/gu,
+  /(?<![\p{L}\p{N}_.])native(?=\s*:=)/gu,
+];
+
+// Offsets of the source that this reading takes for text: comments, strings and characters.
+function textRanges({ tokens, comments }) {
+  return [...comments, ...tokens.filter((tok) => tok.t === "str" || tok.t === "char").map((tok) => [tok.s, tok.e])].sort((a, b) => a[0] - b[0]);
+}
+
+// Calls `visit` for the places of `offsets` (ascending) that lie in one of `ranges` (ascending).
+function within(ranges, places, visit) {
+  let k = 0;
+  for (const place of places) {
+    while (k < ranges.length && ranges[k][1] <= place.at) k += 1;
+    if (k < ranges.length && ranges[k][0] <= place.at) visit(place);
+  }
+}
+
+// Words and commands that the rules report, but that stand where this scan read no code.
+function escapesInText(lexed) {
+  const { source: src, tokens } = lexed;
+  const ranges = textRanges(lexed);
+  // Inside a «name» as well, unless the word is the whole name.
+  for (const tok of tokens) if (tok.q) ranges.push([tok.s, tok.e]);
+  ranges.sort((a, b) => a[0] - b[0]);
+  const places = [];
+  for (const m of src.matchAll(RAW_RUN)) {
+    const plain = m[0].replace(/^\+/, "");
+    const bare = plain.replace(LEADING_NUMBER, "") || plain;
+    const word = [m[0], plain, bare].find((w) => w === "+native" || RAW_WORDS.has(w) || RAW_NAME.test(w));
+    if (!word || src[m.index + m[0].length] === "'") continue; // `sorry'` is a name
+    const at = m.index + m[0].length - word.length;
+    if (src[at - 1] === "«" && src[at + word.length] === "»") continue;
+    places.push({ at, word });
+  }
+  for (const form of RAW_FORMS) {
+    for (const m of src.matchAll(form)) {
+      if (m[1] === undefined || !ALLOWED_OPTIONS.test(m[1])) places.push({ at: m.index, word: m[0].replace(/\s+/g, " ") });
+    }
+  }
+  places.sort((a, b) => a.at - b.at);
+  const found = new Map(); // word -> its first place
+  within(ranges, places, ({ at, word }) => found.has(word) || found.set(word, at));
+  return found;
+}
+
+// Declarations that stand where this scan read no code: `visit(name, offset)`. After the name comes
+// a binder, a type or a value, perhaps after further names; "by theorem T" declares nothing.
+const RAW_DECLARATION = /(?<![\p{L}\p{N}_.])(?:theorem|lemma|def|abbrev|structure|inductive|coinductive|class|instance|opaque|alias)\s+([\p{L}_«][^\s:({[⦃]*)(?=(?:\s+[\p{L}_][^\s:({[⦃]*){0,8}\s*(?:[:({[⦃|]|$))/gu;
+function declarationsInText(lexed, visit) {
+  const places = Array.from(lexed.source.matchAll(RAW_DECLARATION), (m) => ({ at: m.index, name: m[1].replace(/[«»]/g, "") }));
+  within(textRanges(lexed), places, ({ at, name }) => visit(name, at));
+}
+
+const lineAt = (source, offset) => source.slice(0, offset).split("\n").length;
 
 // Characters that are not drawn, in the list the gate has always used.
 const HIDDEN_CHARACTER = /[\u00AD\u061C\u202A-\u202E\u2060-\u2064\u2066-\u2069\u200B-\u200F\uFEFF\u{E0000}-\u{E007F}]/gu;
