@@ -94,7 +94,7 @@ def extract_lean_meta(src: str) -> dict[str, Any]:
     }
 
 
-DEFAULT_LEAN_BIN = "/home/alp/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean"
+DEFAULT_LEAN_BIN = str(Path.home() / ".elan/toolchains/leanprover--lean4---v4.36.0/bin/lean")
 
 
 def parse_axioms_from_stdout(stdout: str) -> list[str]:
