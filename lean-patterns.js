@@ -59,6 +59,9 @@ const STANDARD_NAMES = new Set([
 // Prop-valued classes and `Decidable`: an instance cannot change the meaning of a statement.
 const HARMLESS_CLASSES = /^(?:Decidable\w*|Lawful\w*|Nonempty|Subsingleton)$/;
 const META_NAMES = /^(?:IO|BaseIO|EIO|System|FS|Process|CoreM|MetaM|TermElabM|TacticM|CommandElabM|ImportM|Environment|elabCommand|evalExpr)$/;
+// Classes that only show a value to the user, as long as the reference does not use `repr` itself.
+const SHOWING_CLASSES = /^(?:Repr|ReprAtom|ToFormat|ToMessageData|ToExpr|MonadEval\w*|Eval)$/;
+const USES_REPR = /^(?:repr|reprStr|reprPrec|reprArg|format)$/;
 const PRINTING_CLASSES = /^(?:Repr|ReprAtom|ToString|ToFormat|ToMessageData|ToExpr|MonadEval\w*|Eval)$/;
 
 // Characters that are drawn like a Latin letter.
@@ -385,6 +388,7 @@ function parseTokens(lexed) {
       const named = isIdent(tokens[nameAt]);
       if (!named && kw !== "instance") continue;
       const end = endOf(k);
+      if (named && end <= nameAt) continue; // `theorem theorem z`: the next word is a command of its own
       const own = [];
       for (let j = k - 1; j >= 0 && (inside[j] || MODIFIERS.has(tokens[j].v)); j -= 1) {
         const attr = attributeAt.get(j);
@@ -528,7 +532,7 @@ export function compareLeanSpecDiff(referenceSpec, candidateCode) {
   const pairs = [];
   for (const name of ["plain", "likely", "all", "plainGlued", "allGlued"]) {
     const pair = [reference[name], candidate[name]];
-    const broken = name !== "plain" && pair[1].problems.length > 0;
+    const broken = name !== "plain" && pair[1].problems.some((p) => p.kind !== "malformed number");
     if (!broken && !pairs.some((p) => p[0] === pair[0] && p[1] === pair[1])) pairs.push(pair);
   }
   const results = pairs.map(([ref, cand]) => compareParsed(parse(ref), parse(cand)));
@@ -557,6 +561,75 @@ function unsureEnd(ref, cand) {
   if (cand.endedBy !== "|") return false;
   if (ref.endedBy === "|") return !sameList(canonicalTokens(ref.rest), canonicalTokens(cand.rest));
   return importsOf(cand.parsed.tokens).length > 0 && findTerminator(cand.rest, 0, TACTICS_WITH_ASSIGN) >= 0;
+}
+
+// What gives the symbols of a statement their meaning, in order: `instance`, a `deriving` clause (one
+// entry for each class), `deriving instance … for …`, `attribute [instance] …`, and new syntax. Left
+// out are instances of classes that cannot change what a statement means: propositions,
+// `Decidable`, and (unless `showing`) those that only show a value.
+function symbolSources({ tokens, starts, decls, attributes, inside, endOf }, showing) {
+  const ownClasses = new Set(decls.filter((d) => d.kind === "class").map((d) => last(d.name)));
+  const matters = (name) => ownClasses.has(name) || !(HARMLESS_CLASSES.test(name) || (!showing && SHOWING_CLASSES.test(name)));
+  const instanceCommands = new Set(attributes.filter((a) => a.command && /instance$/.test(a.name)).map((a) => a.at));
+  const declAt = new Map(decls.map((d) => [d.at, d]));
+  const found = [];
+  // Attributes, `local`, `scoped` and the priority decide which of two candidates Lean uses.
+  const add = (k, end, names) => {
+    let from = k;
+    while (from > 0 && (inside[from - 1] || (tokens[from - 1].t === "id" && MODIFIERS.has(tokens[from - 1].v)))) from -= 1;
+    const text = tokens.slice(from, end);
+    found.push({ text: canonicalTokens(text).join(" "), shown: text.slice(0, 40).map((tok) => tok.v).join(" "), names });
+  };
+  let type = ""; // the last type declared, which a `deriving` clause is about
+  for (const k of starts) {
+    const d = declAt.get(k);
+    if (d && d.kind !== "instance") {
+      if (["structure", "class", "inductive", "coinductive", "def", "abbrev"].includes(d.kind)) type = last(d.name);
+    } else if (d) {
+      const header = d.body.slice(0, d.statement.length);
+      const { colon } = instanceType(header);
+      if (colon < 0 || matters(last(header[colon + 1].n))) add(k, d.end, header.slice(Math.max(colon, 0)).filter(isIdent).map((tok) => last(tok.n)));
+    } else if (isKeyword(tokens[k], "deriving")) {
+      const command = isKeyword(tokens[k + 1], "instance");
+      const body = tokens.slice(command ? k + 2 : k + 1, endOf(command ? k + 1 : k));
+      const at = command ? body.findIndex((tok) => isKeyword(tok, "for")) : -1;
+      const targets = at < 0 ? [type] : body.slice(at + 1).filter(isIdent).map((tok) => last(tok.n));
+      const classes = (at < 0 ? body : body.slice(0, at)).filter((tok) => isIdent(tok) && matters(last(tok.n)));
+      for (const name of classes.map((tok) => last(tok.n))) {
+        for (const target of targets) found.push({ text: `deriving ${name} ${target}`, shown: `deriving ${name}, for ${target}`, names: [name, target] });
+      }
+    } else if (SYNTAX_COMMANDS.has(tokens[k].v)) {
+      const end = endOf(k);
+      add(k, end, tokens.slice(k, end).filter((tok) => tok.t === "str").map((tok) => tok.v));
+    } else if (isKeyword(tokens[k], "attribute")) {
+      const end = endOf(k);
+      if (tokens.slice(k, end).some((_, j) => instanceCommands.has(k + j))) add(k, end, []);
+    }
+  }
+  return found;
+}
+
+// `a ≤ b` means what the instance says that Lean finds, and of two that fit it takes the later one;
+// `a ⋈ b` means what the notation says. So the submission has to make the reference's instances
+// and notations, in the same order. One more is worth a look if it is about a type, a class or a
+// symbol of the reference.
+function compareSymbolSources(reference, candidate, add) {
+  const showing = reference.tokens.some((tok) => isIdent(tok) && USES_REPR.test(last(tok.n)));
+  const expected = symbolSources(reference, showing);
+  const own = new Set(reference.decls.filter((d) => DEFINITIONS.has(d.kind)).map((d) => last(d.name)));
+  for (const { names } of expected) names.filter((name) => name.startsWith('"')).forEach((symbol) => own.add(symbol));
+  let at = 0;
+  let extra;
+  for (const source of symbolSources(candidate, showing)) {
+    if (at < expected.length && source.text === expected[at].text) at += 1;
+    else if (source.names.some((name) => own.has(name))) extra ||= source;
+  }
+  const why = "A symbol in the statement, such as `≤`, `+` or `==`, may mean something else.";
+  if (at < expected.length) {
+    add("PG-LEAN-SPECDIFF-REVIEW-008", "review", `The submission does not have \`${expected[at].shown.slice(0, 100)}\` as the reference has it, or not in the same order. ${why}`);
+  } else if (extra) {
+    add("PG-LEAN-SPECDIFF-REVIEW-008", "review", `The submission adds \`${extra.shown.slice(0, 100)}\`, which is about a type, a class or a symbol of the reference. ${why}`);
+  }
 }
 
 function compareParsed(reference, candidate) {
@@ -615,9 +688,12 @@ function compareParsed(reference, candidate) {
   const namesIn = (tokens) => tokens.filter(isIdent).flatMap((tok) => tok.n.split("."));
   const mentioned = new Set(expected.flatMap((s) => namesIn(s.header)));
   const known = new Set(refDefs.map((d) => last(d.name)));
+  // The statement means what the declarations around it say, so the names in those count as well.
+  const context = [...refDefs, ...reference.variables, ...reference.decls.filter((d) => d.kind === "instance")];
+  const used = new Set([...mentioned, ...context.flatMap((d) => namesIn(d.body))]);
   for (const d of candDefs) {
-    if (mentioned.has(last(d.name)) && !known.has(last(d.name))) {
-      add("PG-LEAN-SPECDIFF-REVIEW-005", "review", `The submission declares \`${d.fullName}\`, a name used in the reference statement. The same text may now mean something else.`);
+    if (used.has(last(d.name)) && !known.has(last(d.name))) {
+      add("PG-LEAN-SPECDIFF-REVIEW-005", "review", `The submission declares \`${d.fullName}\`, a name used in the reference ${mentioned.has(last(d.name)) ? "statement" : "(in a definition, an instance or a `variable` line)"}. The same text may now mean something else.`);
     }
   }
   // A declaration of any kind can make further names in its own namespace: `theorem W … where Hard …`
@@ -625,13 +701,15 @@ function compareParsed(reference, candidate) {
   // uses, means that one. A declaration that the reference has word for word adds nothing if the
   // reference enters its namespace as well. If the reference also has a definition of that name,
   // the place of the theorem decides which one is meant, and it is pointed out in any case.
-  const used = new Set([...mentioned, ...refDefs.flatMap((d) => namesIn(d.body))]);
   const inReference = new Set(reference.decls.map(textOfDecl));
+  // An instance that the reference has under the same name is compared below.
+  const headerOf = (d) => canonicalTokens(d.body.slice(0, d.statement.length)).join(" ");
+  const sameInstance = new Set(reference.decls.filter((d) => d.kind === "instance").map((d) => `${d.fullName} ${headerOf(d)}`));
   const entered = enteredNamespaces(candidate);
   const refEntered = enteredNamespaces(reference);
   for (const d of candidate.decls) {
     const names = !d.name || entered.has(last(d.name)) ? membersOf(d, candidate.inside).map(last) : [];
-    if (d.name && ["instance", "alias"].includes(d.kind)) names.push(last(d.name));
+    if (d.name && ["instance", "alias"].includes(d.kind) && !sameInstance.has(`${d.fullName} ${headerOf(d)}`)) names.push(last(d.name));
     const shadowing = [...new Set(names)].filter((name) => used.has(name));
     if (!shadowing.length) continue;
     const added = !inReference.has(textOfDecl(d)) || (entered.has(last(d.name)) && !refEntered.has(last(d.name)));
@@ -641,6 +719,7 @@ function compareParsed(reference, candidate) {
       }
     }
   }
+  compareSymbolSources(reference, candidate, add);
   const refVariables = new Set(reference.variables.map((v) => canonicalTokens(v.body).join(" ")));
   const extra = candidate.variables.filter((v) => !refVariables.has(canonicalTokens(v.body).join(" ")));
   if (extra.length) {
@@ -681,10 +760,9 @@ function checkSyntaxCommands(parsed, add) {
   });
 }
 
-// Does `instance … : Class args` only affect types declared in this snippet?
-function instanceIsLocal(decl, ownTypes, ownClasses, variableNames) {
-  const header = decl.body.slice(0, decl.statement.length);
-  const bound = new Set(variableNames);
+// Where the `:` of `instance name {x} [y] : Class args` is in its header, and the names bound before it.
+function instanceType(header) {
+  const bound = new Set();
   let k = isIdent(header[0]) ? 1 : 0;
   if (isSym(header[k], ".") && isSym(header[k + 1], "{")) k = closeOf(header, k + 1);
   while (k < header.length && header[k].t === "sym" && BRACKETS[header[k].v]) {
@@ -692,7 +770,16 @@ function instanceIsLocal(decl, ownTypes, ownClasses, variableNames) {
     for (let j = k + 1; isIdent(header[j]); j += 1) bound.add(header[j].n);
     k = closeOf(header, k);
   }
-  if (!isSym(header[k], ":") || !isIdent(header[k + 1])) return false;
+  return { colon: isSym(header[k], ":") && isIdent(header[k + 1]) ? k : -1, bound };
+}
+
+// Does `instance … : Class args` only affect types declared in this snippet?
+function instanceIsLocal(decl, ownTypes, ownClasses, variableNames) {
+  const header = decl.body.slice(0, decl.statement.length);
+  const { colon, bound } = instanceType(header);
+  if (colon < 0) return false;
+  variableNames.forEach((name) => bound.add(name));
+  let k = colon;
   const className = header[k + 1].n;
   if (HARMLESS_CLASSES.test(className) || ownClasses.has(className)) return true;
   const args = [];
@@ -813,11 +900,15 @@ function membersOf(d, inside) {
   // second `where`. (After equations on one line the first `where` is that one.)
   const header = body.slice(0, d.statement.length);
   const fieldValues = !isType && d.statement.by === "where" && !["|", "=>"].every((v) => header.some((tok) => isSym(tok, v)));
-  for (let k = isType ? 1 : d.statement.length + (fieldValues ? 1 : 0); k < body.length; k += 1) {
+  // In the header of the others only `let rec` declares something: `def W : (let rec Hard := …; Nat)`.
+  const start = isType ? 1 : d.statement.length + (fieldValues ? 1 : 0);
+  for (let k = 1; k < body.length; k += 1) {
     const tok = body[k];
     if (tok.t === "sym") {
       if (BRACKETS[tok.v]) {
-        if (isType && listed && depth === 0) declared(k + 1, true);
+        // `@[inline] Hard : …` on a line of its own: the attribute comes before the name.
+        if (tok.v === "@[" && tok.nl && listed && depth === 0 && fields === isType) declared(k, isType);
+        else if (isType && listed && depth === 0) declared(k + 1, true);
         depth += 1;
       } else if (CLOSERS.has(tok.v)) depth -= 1;
       else if (isType && tok.v === "|" && depth === 0) {
@@ -835,7 +926,7 @@ function membersOf(d, inside) {
       recs.add(depth);
       declared(k + 1, false);
     }
-    if (depth !== 0) continue;
+    if (depth !== 0 || k < start) continue;
     if (isKeyword(tok, "where")) {
       listed = true;
       if (!isKeyword(body[k + 1], "where")) declared(k + 1, isType);

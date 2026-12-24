@@ -92,7 +92,11 @@ const SURE = new Set(SURE_PREFIXES);
 // Anything else is an error in Lean, and Lean then goes on reading inside the string.
 const ESCAPE = /[\\"'rnt]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|\r?\n[ \t\r]*(?![ \t\r\n])/y;
 const CHARACTER = /'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[\\"'rnt])|[^\\])'/uy;
-const NUMBER = /0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\.(?=[0-9])[0-9_]+)?(?:[eE][+-]?[0-9][0-9_]*)?/y;
+// `1.` is a number for Lean, and so is `1.e+5`; `1..` is `1` and a symbol.
+const NUMBER = /0[xX][0-9a-fA-F_]*|0[bB][01_]*|0[oO][0-7_]*|[0-9][0-9_]*(?:\.(?!\.)(?:[0-9][0-9_]*)?)?(?:[eE][+-]?[0-9][0-9_]*)?/y;
+// A prefix with no digit after it, or a `_` with none (`0x`, `0x1_`, `1_`, `1_e5`).
+const BROKEN_DIGITS = /^0[xXbBoO]_*$|^0[xX].*_$|^[^xX]*_(?![0-9_])/;
+const ASSIGNS = /\s*:=/y;
 const DIGITS = /[0-9]+/y;
 // `#` commands of core Lean. Lean takes the longest known token, so `#evalx` is `#eval x`.
 const HASH_COMMAND = /#(?:check_tactic_failure|check_assertions|check_failure|check_tactic|check_simp|check|discr_tree_simp_key|discr_tree_key|dump_async_env_state|eval!|eval|exit|grind_lint|guard_panic|guard_expr|guard_msgs|guard|import_path|info_trees|print|reduce|show_deprecated_modules|synth|time|version|where|widget|with_exporting)/y;
@@ -164,16 +168,48 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
   // The text at i could start a token. Does it belong to the token before it in this reading?
   const glued = (names) => follows({ sp }, tokens[tokens.length - 1], names) && decide(i);
 
+  // The number at k, read as `numberFnAux` in Lean's Parser/Basic.lean reads it, and whether Lean
+  // reports an error there: a prefix or a `_` without a digit after it, an exponent without digits
+  // (`1e`, `1.5e+`), or a name directly after a bare dot (`1.foo`; the dot is then left out here).
+  function numberAt(k) {
+    const text = matchAt(NUMBER, k)[0];
+    const end = k + text.length;
+    const next = charAt(end);
+    if (text.endsWith(".") && next && (next === "«" || ID_FIRST.test(next))) {
+      // `{ p with 1.foo := 3 }`: where a field is updated, Lean goes on to try a field index.
+      const known = problems.length;
+      const name = identifier(end);
+      problems.length = known;
+      return { end: end - 1, broken: !matchAt(ASSIGNS, name.end) };
+    }
+    return { end, broken: BROKEN_DIGITS.test(text) || (/[eE]/.test(next) && /^[0-9_.]+$/.test(text)) };
+  }
+
   // End of the number at k. After the dot of `x.1` or `x |>.1` Lean reads a field index: digits only,
   // so `p.1.2` has two of them, and `p.1e5'` and `p.1_'` go on with a name. In valid code of core
   // Lean a digit directly after a dot is nothing else, but a longer token can end in that dot.
   function numberEnd(k) {
-    const number = k + matchAt(NUMBER, k)[0].length;
+    const { end, broken } = numberAt(k);
     const digits = k + matchAt(DIGITS, k)[0].length;
     const dot = tokens[tokens.length - 1];
-    if (number === digits || sp || dot === undefined || dot.t !== "sym" || (dot.v !== "." && dot.v !== "|>.")) return number;
-    // `1.2` ends at the same place as `1`, `.`, `2`: nothing to decide before the last of them.
-    return src[digits] === "." || !decide(k) ? digits : number;
+    const index = !sp && dot !== undefined && dot.t === "sym" && (dot.v === "." || dot.v === "|>.");
+    if (index && (meets(digits, end) || !decide(k))) {
+      if (src[k] === "0") problem("malformed number", k); // there is no field 0
+      return digits;
+    }
+    if (broken) problem("malformed number", k);
+    return end;
+  }
+
+  // A field index ends at `digits`, a number at `end`. If the tokens after the index end at `end` too,
+  // or if a place of its own comes before they do, there is nothing to decide at the index.
+  function meets(digits, end) {
+    if (digits === end) return true;
+    if (src[digits] !== ".") return false;
+    // `1.2` is also `1`, `.`, `2`, and the 2 is a place. `1.e5` is also `1`, `.`, `e5`, and that name
+    // can be cut. `1.e+5` is also `1`, `.`, `e`, `+`, `5`, which ends elsewhere in `1.e+5e5`.
+    const signed = /[eE]/.test(src[digits + 1] || "") && /[+-]/.test(src[digits + 2] || "");
+    return !signed || numberAt(digits + 3).end === end;
   }
 
   // Does the string literal that starts here hold code in this reading?
@@ -364,7 +400,8 @@ export function tokenizeLean(source, reading = "plain", { sure = SURE, lean = tr
       // from an imported module (`#find`).
       const m = matchAt(HASH_COMMAND, i);
       const atLineStart = (i === 0 || src[i - 1] === "\n") && (!tokens.length || endsTerm(tokens[tokens.length - 1]));
-      const end = m ? i + m[0].length : atLineStart && /[a-z]/.test(src[i + 1] || "") ? identifier(i + 1).end : i;
+      const raw = src[i + 1] === "r" && rawStringStart(i + 2) >= 0; // `#` and a raw string
+      const end = m ? i + m[0].length : atLineStart && !raw && /[a-z]/.test(src[i + 1] || "") ? identifier(i + 1).end : i;
       if (end > i) {
         push("id", i, end, { n: src.slice(i, end) });
         i = end;
