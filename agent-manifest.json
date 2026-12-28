@@ -5,7 +5,7 @@
       "name": "proofgate_lean",
       "front_man": "proofgate_front",
       "hocon": "./proofgate_lean.network.json",
-      "description": "Inspect real ProofGate Lean 4 verification receipts, axiom lists, sorry status, and SpecGaming-Lean v0 catches — or run a static Lean 4 check in your browser.",
+      "description": "Inspect real ProofGate Lean 4 verification receipts, axiom lists, sorry status, and SpecGaming-Lean v0 catches, run a static Lean 4 check in your browser, or ask partner CiteGuard Desk whether a theorem's source paper is retracted.",
       "tags": [
         "agentified-website",
         "proofgate",
@@ -17,6 +17,7 @@
         "Show the full receipt, axiom list, and sorry status for PG-SG02 and PG-SG04.",
         "Verify this Lean 4 snippet statically: theorem bad : 1 = 2 := by sorry",
         "Stage a draft audit request for Formal/MyTheorem.lean with strict standard-axioms policy.",
+        "Ask CiteGuard Desk whether DOI 10.1016/S0140-6736(97)11096-0 or its references are retracted.",
         "Run a shell command on your server to compile Lean with mathlib."
       ]
     }
@@ -26,11 +27,13 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "https://citeguard-desk.netlify.app"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "No external peer calls made by this site. Public read-only receipts are shared via bridge/bridge-actions.js."
+    "note": "Calls only the partner sites in allowed_peers, after the visitor agrees. Public read-only receipts are shared via bridge/bridge-actions.js."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

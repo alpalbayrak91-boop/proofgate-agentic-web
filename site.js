@@ -3,9 +3,17 @@
 // both domain root and GitHub Pages subpaths.
 import { App } from "./script.js";
 
+const MAX_PEER_REQUEST_CHARS = 140;
+const INVISIBLE_OR_BIDI_RE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]|\uDB40[\uDC00-\uDC7F]/;
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+const SECRET_TOKEN_RE = /\b(?:Bearer\s+\S+|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|AIza[0-9A-Za-z_-]{16,}|AKIA[0-9A-Z]{12,})\b/i;
+const LEAN_CODE_RE = /`{3}|#print\s+axioms\b|#eval\b|#check\b|:=\s*by\b|\b(?:theorem|lemma|axiom|def)\s+[A-Za-z0-9_']+\s*[:({]/;
+
 export class AssistantMount {
+  static MAX_PEER_REQUEST_CHARS = MAX_PEER_REQUEST_CHARS;
+
   static GREETING =
-    "I can inspect real ProofGate Lean 4 receipts (axioms, sorry status, Merkle root), explain SpecGaming-Lean v0 catches, check a Lean snippet statically, or queue a confirmation-gated audit request.";
+    "I can inspect real ProofGate Lean 4 receipts (axioms, sorry status, Merkle root), explain SpecGaming-Lean v0 catches, check a Lean snippet statically, ask partner CiteGuard Desk (with your consent) whether a paper DOI or title is retracted, or queue a confirmation-gated audit request.";
 
   static DIALOGS = {
     submit_audit_request: {
@@ -83,9 +91,61 @@ export class AssistantMount {
     return confirmed;
   }
 
+  // Enforces outbound data minimization before opening a partner consent card:
+  // 1) fits verbatim on the runtime's 140-char consent preview (no hidden tail),
+  // 2) single-line plain query without BiDi/tag steganography,
+  // 3) no emails, API keys, tokens, or Lean 4 proof/code dumps.
+  static validatePeerRequest(info) {
+    const raw = typeof info?.requestText === "string" ? info.requestText : "";
+    if (!raw.trim()) {
+      return {
+        ok: false,
+        reason: "Refused peer request: outbound query cannot be empty. Send only a paper DOI or title.",
+      };
+    }
+    if (raw.length > MAX_PEER_REQUEST_CHARS) {
+      return {
+        ok: false,
+        reason: `Refused peer request: outbound query is ${raw.length} characters (limit ${MAX_PEER_REQUEST_CHARS} so the entire request is visible on the consent card). Send only a paper DOI or title.`,
+      };
+    }
+    if (/[\r\n]/.test(raw)) {
+      return {
+        ok: false,
+        reason: "Refused peer request: multi-line text is not allowed. Send only a single-line paper DOI or title.",
+      };
+    }
+    if (INVISIBLE_OR_BIDI_RE.test(raw)) {
+      return {
+        ok: false,
+        reason: "Refused peer request: invisible or bidirectional control characters are not allowed.",
+      };
+    }
+    if (EMAIL_RE.test(raw) || SECRET_TOKEN_RE.test(raw)) {
+      return {
+        ok: false,
+        reason: "Refused peer request: email addresses, API keys, and tokens must never be sent to a partner site.",
+      };
+    }
+    if (LEAN_CODE_RE.test(raw)) {
+      return {
+        ok: false,
+        reason: "Refused peer request: Lean 4 code snippets must stay local; send only a paper DOI or title to CiteGuard Desk.",
+      };
+    }
+    return { ok: true };
+  }
+
   // Fail-closed consent hook (PR #293): runtime treats anything except "allow",
-  // "always", or "decline" as a decline.
+  // "always", or "decline" as a decline, and validatePeerRequest rejects oversized
+  // or sensitive payloads before any consent card or peer network fetch.
   static async consent(info) {
+    if (info && info.kind === "network") {
+      const check = AssistantMount.validatePeerRequest(info);
+      if (!check.ok) {
+        throw new Error(check.reason);
+      }
+    }
     const answer = AssistantMount.defaultConsent(info);
     AssistantMount.focusConsentCard();
     const decision = await answer;
