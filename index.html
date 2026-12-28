@@ -48,6 +48,12 @@
             <span class="prov-label">RFC 6962 Merkle Root</span>
             <span id="merkle-root-value" class="mono">—</span>
           </div>
+          <div>
+            <span class="prov-label">Partner Agent Site</span>
+            <a id="citeguard-partner-link" href="https://citeguard-desk.netlify.app/" target="_blank" rel="noopener noreferrer">
+              CiteGuard Desk (DOI Retraction Audit) ↗
+            </a>
+          </div>
         </div>
         <div class="provenance-actions">
           <button id="btn-verify-all-merkle" type="button" class="btn-secondary btn-sm">Verify All Receipts (RFC 6962)</button>
@@ -215,12 +221,15 @@
         <h2 id="assistant-heading">Ask ProofGate Assistant</h2>
         <p>
           Two-agent least-privilege network: <code>proofgate_front</code> delegates read-only receipt lookups and static
-          Lean 4 checks to <code>lean_receipt_auditor</code>, and gates audit-request sealing behind browser confirmation.
+          Lean 4 checks to <code>lean_receipt_auditor</code>, gates audit-request sealing behind browser confirmation,
+          and can ask partner site <a href="https://citeguard-desk.netlify.app/" target="_blank" rel="noopener noreferrer">CiteGuard Desk</a>
+          whether a theorem’s source paper (DOI or title) is retracted.
         </p>
         <p class="assistant-note">
           Your messages and tool results go only to the LLM provider you choose in <strong>AI model settings</strong> below
-          (BYOK — zero server-side keys). Other agent websites can read public ProofGate receipts via
-          <code>bridge/action-bridge.html</code>.
+          (BYOK — zero server-side keys). Partner requests require your explicit browser consent, send only a single-line
+          DOI or paper title (<code>&le; 140</code> chars, shown verbatim on the consent card), and treat replies strictly as data.
+          Other agent websites can read public ProofGate receipts via <code>bridge/action-bridge.html</code>.
         </p>
         <p id="assistant-status" role="status">
           Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.

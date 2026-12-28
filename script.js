@@ -57,6 +57,17 @@ theorem add_zero_nat (n : Nat) : n + 0 = n := by
   specdiff_sg06: PG_SG06_MUTATED_PREVIEW,
 };
 
+const PARTNER_SITES = [
+  {
+    name: "CiteGuard Desk",
+    tool: "citeguard_desk",
+    url: "https://citeguard-desk.netlify.app/",
+    network_url: "https://citeguard-desk.netlify.app/citeguard_desk",
+    license: "Apache-2.0",
+    purpose: "Check whether a scholarly paper (by DOI or title) or its upstream bibliography is retracted.",
+  },
+];
+
 const VALID_POLICIES = [
   "strict-standard-axioms",
   "zero-classical-choice",
@@ -148,6 +159,7 @@ class ProofGateExplorerPage {
         lean_env: this.data.benchmark.lean_env,
         rows: this.data.benchmark.rows,
       },
+      partner_sites: PARTNER_SITES.map((p) => ({ ...p })),
       audit_queue: {
         queue_version: this.queueVersion,
         staged_requests: this.stagedRequests.map((x) => ({ ...x })),
